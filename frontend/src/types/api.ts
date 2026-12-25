@@ -37,7 +37,7 @@ export interface DeliveryStats {
   unknown: number;
 }
 
-export type CampaignStatus = "DRAFT" | "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+export type CampaignStatus = "DRAFT" | "SCHEDULED" | "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
 
 export interface CampaignSummary {
   id: string;
@@ -46,6 +46,9 @@ export interface CampaignSummary {
   status: CampaignStatus;
   recipientCount: number;
   deliveries: DeliveryStats;
+  scheduledAt: string | null;
+  /** Why a scheduled launch did not happen. */
+  scheduleError: string | null;
   launchedAt: string | null;
   completedAt: string | null;
   createdAt: string;
@@ -78,4 +81,6 @@ export interface Overview {
   campaigns: number;
   recipients: number;
   deliveries: DeliveryStats;
+  /** Emails counted against the daily limit. The day changes at midnight UTC. */
+  today: { used: number; limit: number };
 }

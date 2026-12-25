@@ -1,7 +1,13 @@
 import type { RequestHandler } from "express";
 import { getAuth } from "../middleware/authenticate";
 import type { AuthService } from "../services/auth.service";
-import { loginSchema, profileSchema, registerSchema } from "../validators/auth.validator";
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  profileSchema,
+  registerSchema,
+  resetPasswordSchema,
+} from "../validators/auth.validator";
 import { parseInput } from "../validators/common";
 
 export const createAuthController = (auth: AuthService) => {
@@ -11,6 +17,16 @@ export const createAuthController = (auth: AuthService) => {
 
   const login: RequestHandler = async (req, res) => {
     res.json(await auth.login(parseInput(loginSchema, req.body)));
+  };
+
+  const forgotPassword: RequestHandler = async (req, res) => {
+    await auth.requestPasswordReset(parseInput(forgotPasswordSchema, req.body).email);
+    res.status(202).end();
+  };
+
+  const resetPassword: RequestHandler = async (req, res) => {
+    await auth.resetPassword(parseInput(resetPasswordSchema, req.body));
+    res.status(204).end();
   };
 
   const logout: RequestHandler = async (req, res) => {
@@ -26,5 +42,5 @@ export const createAuthController = (auth: AuthService) => {
     res.json(await auth.updateUser(getAuth(req).userId, parseInput(profileSchema, req.body)));
   };
 
-  return { register, login, logout, me, updateMe };
+  return { register, login, forgotPassword, resetPassword, logout, me, updateMe };
 };

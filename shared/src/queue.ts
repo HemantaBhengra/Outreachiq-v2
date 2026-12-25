@@ -20,7 +20,12 @@ export const testEmailJobSchema = z.object({
 });
 
 export type TestEmailJob = z.output<typeof testEmailJobSchema>;
-export type EmailJob = z.output<typeof emailJobSchema> | TestEmailJob;
+
+/** The worker makes the secret link itself, so it is never stored in a job. */
+export const passwordResetJobSchema = z.object({ passwordResetUserId: z.string().min(1) });
+
+export type PasswordResetJob = z.output<typeof passwordResetJobSchema>;
+export type EmailJob = z.output<typeof emailJobSchema> | TestEmailJob | PasswordResetJob;
 export type EmailQueue = Queue.Queue<EmailJob>;
 
 /** After this many attempts a delivery becomes FAILED. */
@@ -41,8 +46,8 @@ export const emailJobOptions = (deliveryId: string): Queue.JobOptions => ({
   removeOnFail: true,
 });
 
-/** Someone is waiting for a test, so it goes in front of campaign emails. */
-export const testEmailJobOptions = (): Queue.JobOptions => ({ ...emailJobOptions(randomUUID()), lifo: true });
+/** Someone is waiting for a test or a password reset, so it goes in front of campaign emails. */
+export const urgentJobOptions = (): Queue.JobOptions => ({ ...emailJobOptions(randomUUID()), lifo: true });
 
 interface EmailQueueOptions {
   redisUrl: string;

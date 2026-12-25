@@ -1,3 +1,4 @@
+import { launchCampaign } from "@outreachiq/shared/launch";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
 import { toDeliveryStats } from "../utils/deliveryStats";
 import { newestFirst, type Page, pageArgs, toPage } from "../utils/pagination";
@@ -9,6 +10,8 @@ const summaryFields = {
   name: true,
   subject: true,
   status: true,
+  scheduledAt: true,
+  scheduleError: true,
   launchedAt: true,
   completedAt: true,
   createdAt: true,
@@ -36,6 +39,23 @@ export function createCampaignRepository(prisma: PrismaClient) {
   };
   const addStatsToOne = async <Row extends { id: string; _count: { recipients: number } }>(row: Row) =>
     (await addStats([row]))[0]!;
+
+  /** Changes a campaign only while it has the given status. Null if it does not. */
+  const move = async (
+    userId: string,
+    id: string,
+    status: "DRAFT" | "SCHEDULED",
+    data: CampaignUpdate & { status?: "DRAFT" | "SCHEDULED"; scheduledAt?: Date | null; scheduleError?: null }
+  ) => {
+    try {
+      return await addStatsToOne(
+        await prisma.campaign.update({ where: { id, userId, status }, data, select: detailFields })
+      );
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  };
 
   /**
    * Runs a change to a draft's recipients. The update locks the campaign row
@@ -75,18 +95,7 @@ export function createCampaignRepository(prisma: PrismaClient) {
 
     /** Null means there is no such draft. */
     async updateDraft(userId: string, id: string, data: CampaignUpdate) {
-      try {
-        return await addStatsToOne(
-          await prisma.campaign.update({
-            where: { id, userId, status: "DRAFT" },
-            data,
-            select: detailFields,
-          })
-        );
-      } catch (error) {
-        if (isNotFound(error)) return null;
-        throw error;
-      }
+      return move(userId, id, "DRAFT", data);
     },
 
     /** False means the campaign does not exist or is being sent. */
@@ -128,46 +137,15 @@ export function createCampaignRepository(prisma: PrismaClient) {
       }
     },
 
-    /**
-     * Saves the launch in one transaction: the campaign becomes QUEUED and gets
-     * one PENDING delivery per eligible recipient, or nothing changes at all.
-     */
-    async launch(userId: string, id: string) {
-      const noRecipients = new Error("no recipients");
-      try {
-        return await prisma.$transaction(
-          async (tx) => {
-            // Of several simultaneous launches, only one finds the row in DRAFT.
-            const claim = await tx.campaign.updateMany({
-              where: { id, userId, status: "DRAFT" },
-              data: { status: "QUEUED", launchedAt: new Date() },
-            });
-            if (claim.count === 0) return "not_draft" as const;
+    launch: (userId: string, campaignId: string, dailyLimit: number) =>
+      launchCampaign(prisma, { userId, campaignId, from: "DRAFT", dailyLimit }),
 
-            const recipients = await tx.campaignRecipient.count({ where: { campaignId: id } });
-            // Copied inside PostgreSQL, so a large campaign is never loaded into memory.
-            const deliveries = await tx.$executeRaw`
-              INSERT INTO "EmailDelivery" ("id", "campaignId", "recipientId", "email", "name", "createdAt", "updatedAt")
-              SELECT replace(gen_random_uuid()::text, '-', ''), member."campaignId", recipient."id",
-                     recipient."email", recipient."name", now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
-              FROM "CampaignRecipient" member
-              JOIN "Recipient" recipient ON recipient."id" = member."recipientId"
-              WHERE member."campaignId" = ${id}
-                AND NOT EXISTS (
-                  SELECT 1 FROM "Suppression" suppression
-                  WHERE suppression."userId" = ${userId} AND suppression."email" = recipient."email"
-                )`;
-            // Throwing undoes the change to QUEUED.
-            if (deliveries === 0) throw noRecipients;
-            return { deliveries, suppressed: recipients - deliveries };
-          },
-          { timeout: 30_000 }
-        );
-      } catch (error) {
-        if (error === noRecipients) return "no_recipients" as const;
-        throw error;
-      }
-    },
+    /** Null means there is no such draft. */
+    schedule: (userId: string, id: string, scheduledAt: Date) =>
+      move(userId, id, "DRAFT", { status: "SCHEDULED", scheduledAt, scheduleError: null }),
+
+    /** Null means it is not waiting, for example because it was just launched. */
+    unschedule: (userId: string, id: string) => move(userId, id, "SCHEDULED", { status: "DRAFT", scheduledAt: null }),
 
     removeRecipients: (userId: string, id: string, recipientIds: string[]) =>
       changeDraft(userId, id, (tx) =>

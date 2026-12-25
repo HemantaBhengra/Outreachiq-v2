@@ -1,10 +1,11 @@
-import { Ban, CircleCheck, CircleHelp, CircleX, Clock, type LucideIcon, PencilLine, Send } from "lucide-react";
+import { Ban, CalendarClock, CircleCheck, CircleHelp, CircleX, Clock, type LucideIcon, PencilLine, Send } from "lucide-react";
 import type { CampaignStatus, DeadLetter, Recipient } from "../types/api";
 
 type Status = CampaignStatus | Recipient["status"] | DeadLetter["status"];
 
 const badges: Record<Status, [label: string, icon: LucideIcon, color: string]> = {
   DRAFT: ["Draft", PencilLine, "text-ink-soft"],
+  SCHEDULED: ["Scheduled", CalendarClock, "text-ink"],
   QUEUED: ["Queued", Clock, "text-ink"],
   PROCESSING: ["Sending", Send, "text-ink"],
   COMPLETED: ["Completed", CircleCheck, "text-green"],

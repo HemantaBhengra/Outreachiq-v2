@@ -2,17 +2,16 @@ import { z } from "zod";
 import { MAX_PASSWORD_BYTES } from "../utils/password";
 import { emailField, lineField } from "./common";
 
-export const registerSchema = z.object({
-  name: lineField(100),
-  email: emailField,
-  password: z
-    .string()
-    .min(10, "Must be at least 10 characters")
-    .refine(
-      (value) => Buffer.byteLength(value) <= MAX_PASSWORD_BYTES,
-      `Must be at most ${MAX_PASSWORD_BYTES} bytes`
-    ),
-});
+const newPassword = z
+  .string()
+  .min(10, "Must be at least 10 characters")
+  .refine((value) => Buffer.byteLength(value) <= MAX_PASSWORD_BYTES, `Must be at most ${MAX_PASSWORD_BYTES} bytes`);
+
+export const registerSchema = z.object({ name: lineField(100), email: emailField, password: newPassword });
+
+export const forgotPasswordSchema = z.object({ email: emailField });
+
+export const resetPasswordSchema = z.object({ token: z.string().min(1).max(200), password: newPassword });
 
 // The length rules are not repeated here: a wrong password is simply wrong.
 export const loginSchema = z.object({
@@ -25,4 +24,5 @@ export const profileSchema = z.strictObject({ name: lineField(100) });
 
 export type ProfileInput = z.output<typeof profileSchema>;
 export type RegisterInput = z.output<typeof registerSchema>;
+export type ResetPasswordInput = z.output<typeof resetPasswordSchema>;
 export type LoginInput = z.output<typeof loginSchema>;

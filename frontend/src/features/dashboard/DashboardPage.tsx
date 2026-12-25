@@ -1,20 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { buttonClass } from "../../components/Button";
 import { EmptyState, QueryState } from "../../components/Feedback";
 import { Card, PageHeader, Stat, Stats } from "../../components/Layout";
-import { deliveriesApi } from "../../services/deliveries";
 import { formatNumber, plural } from "../../utils/format";
 import { sentCount, waitingCount } from "../../utils/stats";
 import { CampaignTable } from "../campaigns/CampaignTable";
-import { useCampaigns } from "../campaigns/queries";
+import { useCampaigns, useOverview } from "../campaigns/queries";
 
 export function DashboardPage() {
-  const overview = useQuery({
-    queryKey: ["overview"],
-    queryFn: deliveriesApi.overview,
-    refetchInterval: ({ state }) => (state.data && waitingCount(state.data.deliveries) > 0 ? 2_000 : false),
-  });
+  const overview = useOverview();
   const recent = useCampaigns({ page: 1, pageSize: 5 });
   return (
     <>
@@ -27,14 +21,14 @@ export function DashboardPage() {
         }
       />
       <QueryState query={overview}>
-        {({ campaigns, recipients, deliveries }) => {
+        {({ campaigns, recipients, deliveries, today }) => {
           const attention = deliveries.failed + deliveries.unknown;
           return (
             <>
               <Stats columns={5}>
                 <Stat label="Campaigns" value={formatNumber(campaigns)} />
                 <Stat label="Recipients" value={formatNumber(recipients)} />
-                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint={`${formatNumber(today.used)} of ${formatNumber(today.limit)} used today`} />
                 <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
                 <Stat label="Failed" value={formatNumber(deliveries.failed)} />
               </Stats>

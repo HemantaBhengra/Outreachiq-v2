@@ -20,7 +20,17 @@ export const campaignUpdateSchema = campaignSchema
 
 export const campaignListSchema = z.object({
   ...pageFields,
-  status: z.enum(["DRAFT", "QUEUED", "PROCESSING", "COMPLETED", "FAILED"]).optional(),
+  status: z.enum(["DRAFT", "SCHEDULED", "QUEUED", "PROCESSING", "COMPLETED", "FAILED"]).optional(),
+});
+
+const YEAR_MS = 365 * 24 * 60 * 60 * 1_000;
+
+export const scheduleSchema = z.strictObject({
+  sendAt: z.iso
+    .datetime({ offset: true })
+    .transform((value) => new Date(value))
+    .refine((date) => date.getTime() > Date.now(), "Choose a time in the future")
+    .refine((date) => date.getTime() < Date.now() + YEAR_MS, "Choose a time within one year"),
 });
 
 const uniqueIds = (max: number) =>

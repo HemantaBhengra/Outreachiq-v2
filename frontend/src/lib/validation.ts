@@ -20,14 +20,16 @@ const email = z.string().trim().pipe(z.email("Enter a valid email address"));
 
 export const loginSchema = z.object({ email, password: z.string().min(1, "Required") });
 
-export const registerSchema = z.object({
-  name: line(100),
-  email,
-  password: z
-    .string()
-    .min(10, "At least 10 characters")
-    .refine((value) => new TextEncoder().encode(value).length <= 72, "This password is too long"),
-});
+const password = z
+  .string()
+  .min(10, "At least 10 characters")
+  .refine((value) => new TextEncoder().encode(value).length <= 72, "This password is too long");
+
+export const registerSchema = z.object({ name: line(100), email, password });
+
+export const forgotPasswordSchema = z.object({ email });
+
+export const newPasswordSchema = z.object({ password });
 
 export const nameSchema = z.object({ name: line(100) });
 

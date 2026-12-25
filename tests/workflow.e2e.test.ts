@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { preview, type PreviewServer } from "vite";
@@ -11,7 +12,7 @@ import { useTestServices } from "./testDatabase";
 
 const API_URL = "http://localhost:3912";
 const WEB_URL = "http://localhost:5191";
-const { prisma, queue } = useTestServices();
+const { prisma, queue, redis } = useTestServices();
 
 const cleanups: (() => unknown)[] = [];
 let browser: Browser;
@@ -111,6 +112,17 @@ it("runs the complete workflow", async () => {
   await page.getByText("Dear Someone").waitFor();
   await button(page, "Send me a test").click();
   await page.getByText("Test on its way to ann@example.com").waitFor();
+
+  // Schedule it, then change your mind.
+  await button(page, "Schedule").click();
+  await page.getByLabel("Send at").fill("2020-01-01T09:00");
+  await confirm(page, "Schedule");
+  await page.getByText("Choose a time in the future").waitFor();
+  await page.getByLabel("Send at").fill(`${new Date().getFullYear() + 1}-01-01T09:00`);
+  await confirm(page, "Schedule");
+  await page.getByText("Goes out 1 Jan").or(page.getByText("Goes out Jan 1")).waitFor();
+  await button(page, "Cancel schedule").click();
+  await button(page, "Launch").waitFor();
   await queue.empty();
 
   // Create and launch a campaign. No worker is running yet, so the jobs wait.
@@ -153,6 +165,23 @@ it("runs the complete workflow", async () => {
   await page.getByRole("row", { name: /bo@example.com/ }).getByText("Opted out").waitFor();
   await draftCampaign(page, "Second campaign");
   expect(await page.getByRole("checkbox", { name: /bo@example.com/ }).isDisabled()).toBe(true);
+  await page.keyboard.press("Escape");
+
+  // A forgotten password. The link is made here, because emails are simulated.
+  await button(page, "Sign out").click();
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await page.getByLabel("Email").fill("ann@example.com");
+  await button(page, "Send link").click();
+  await page.getByText("If ann@example.com has an account").waitFor();
+  await expect.poll(() => worker.output()).toContain("password_reset_email_finished");
+  await page.goto(`${WEB_URL}/reset-password#token=${await createPasswordResets(redis).issue(userId)}`);
+  await page.getByLabel("New password").fill("a brand new password");
+  await button(page, "Change password").click();
+  await page.getByRole("link", { name: "Go to sign in" }).click();
+  await page.getByLabel("Email").fill("ann@example.com");
+  await page.getByLabel("Password").fill("a brand new password");
+  await button(page, "Sign in").click();
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
 
   expect(pageErrors).toEqual([]);
 });

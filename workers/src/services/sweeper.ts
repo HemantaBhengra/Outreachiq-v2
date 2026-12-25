@@ -4,6 +4,7 @@ import type { PrismaClient } from "@outreachiq/shared/prisma";
 import type { EmailQueue } from "@outreachiq/shared/queue";
 import { completeFinishedCampaigns } from "./campaignCompletion";
 import { recoverDeliveries } from "./recovery";
+import { launchDueCampaigns } from "./scheduler";
 
 interface SweeperOptions {
   prisma: PrismaClient;
@@ -12,10 +13,11 @@ interface SweeperOptions {
   intervalMs: number;
   stuckAfterMs: number;
   idempotencyWindowMs: number;
+  dailyLimit: number;
 }
 
 /**
- * Repairs work that a crash or a Redis outage left half done: deliveries that
+ * Starts scheduled campaigns, and repairs work that a crash or a Redis outage left half done: deliveries that
  * never reached the queue or were being sent by a worker that died, and finished campaigns that were not closed.
  */
 export function startSweeper({
@@ -25,11 +27,13 @@ export function startSweeper({
   intervalMs,
   stuckAfterMs,
   idempotencyWindowMs,
+  dailyLimit,
 }: SweeperOptions) {
   let running: Promise<void> | undefined;
 
   const sweep = async () => {
     try {
+      await launchDueCampaigns({ prisma, queue, logger, dailyLimit });
       await recoverDeliveries({ prisma, logger, stuckAfterMs, idempotencyWindowMs });
       // Newer deliveries are probably being dispatched by the API right now.
       const pendingSince = new Date(Date.now() - intervalMs);

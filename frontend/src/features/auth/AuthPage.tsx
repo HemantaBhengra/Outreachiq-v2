@@ -11,7 +11,7 @@ import { applyFieldErrors, loginSchema, registerSchema, zodResolver } from "../.
 import { authApi } from "../../services/auth";
 import type { Session } from "../../types/api";
 
-const AuthLayout = ({ title, children }: { title: string; children: ReactNode }) => (
+export const AuthLayout = ({ title, children }: { title: string; children: ReactNode }) => (
   <div className="grid min-h-screen grid-rows-[auto_1fr] bg-white lg:grid-cols-2 lg:grid-rows-1">
     <title>{`${title} – OutreachIQ`}</title>
     {/* The back of an envelope: the name on the flap, the message on the pocket. */}
@@ -67,6 +67,11 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
+      <p className="text-sm">
+        <Link to="/forgot-password" className="link">
+          Forgot your password?
+        </Link>
+      </p>
       <p className="text-sm">
         New here?{" "}
         <Link to="/register" className="link">

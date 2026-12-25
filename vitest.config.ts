@@ -13,6 +13,8 @@ const env = {
   UNSUBSCRIBE_SECRET: "test-only-unsubscribe-secret-32-characters",
   // Base64 of a made-up value.
   RESEND_WEBHOOK_SECRET: "whsec_dGVzdC1vbmx5LXdlYmhvb2stc2VjcmV0",
+  // High, so only the tests about the limit meet it.
+  DAILY_EMAIL_LIMIT: "100000",
   EMAIL_PROVIDER: "simulated",
   RESEND_API_KEY: "",
 };

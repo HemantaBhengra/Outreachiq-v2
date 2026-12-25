@@ -125,6 +125,47 @@ paths:
           description: "`INVALID_CREDENTIALS`. The same answer for an unknown email and a wrong password."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "429": { $ref: "#/components/responses/RateLimited" }
+  /api/auth/forgot-password:
+    post:
+      tags: [Auth]
+      operationId: forgotPassword
+      summary: Email a link for choosing a new password
+      description: |
+        The answer never says whether the account exists. Limited to 10 requests
+        per client every 15 minutes and 3 emails per account every hour.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [email], properties: { email: { $ref: "#/components/schemas/Email" } } }
+      responses:
+        "202": { description: Accepted }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/auth/reset-password:
+    post:
+      tags: [Auth]
+      operationId: resetPassword
+      summary: Choose a new password with the token from the email
+      description: The token works once, for one hour. Every device is signed out.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, password]
+              properties:
+                token: { type: string, maxLength: 200 }
+                password: { type: string, minLength: 10, description: At most 72 UTF-8 bytes. }
+      responses:
+        "204": { description: Password changed }
+        "400":
+          description: "`INVALID_RESET_LINK` or `VALIDATION_ERROR`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/RateLimited" }
   /api/auth/logout:
     post:
       tags: [Auth]
@@ -451,11 +492,54 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`CAMPAIGN_NOT_DRAFT`, or `RECIPIENT_SUPPRESSED` if you opted out of your own emails"
+          description: "`CAMPAIGN_NOT_DRAFT`, `DAILY_LIMIT`, or `RECIPIENT_SUPPRESSED` if you opted out of your own emails"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
         "429": { $ref: "#/components/responses/RateLimited" }
         "503":
           description: "`SERVICE_UNAVAILABLE`. The queue cannot be reached."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/campaigns/{id}/schedule:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Campaigns]
+      operationId: scheduleCampaign
+      summary: Launch a draft at a later time
+      description: |
+        The campaign becomes `SCHEDULED` and cannot be changed. If it cannot
+        start at that time, it becomes a draft again and `scheduleError` says why.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sendAt]
+              properties:
+                sendAt: { type: string, format: date-time, description: "In the future, within one year" }
+      responses:
+        "200":
+          description: Scheduled campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_DRAFT`, `NO_ELIGIBLE_RECIPIENTS` or `DAILY_LIMIT`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      tags: [Campaigns]
+      operationId: unscheduleCampaign
+      summary: Cancel the schedule and make the campaign a draft again
+      responses:
+        "200":
+          description: Draft campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_SCHEDULED`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/campaigns/{id}/launch:
     parameters:
@@ -484,7 +568,7 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`CAMPAIGN_NOT_DRAFT` or `NO_ELIGIBLE_RECIPIENTS`"
+          description: "`CAMPAIGN_NOT_DRAFT`, `NO_ELIGIBLE_RECIPIENTS` or `DAILY_LIMIT`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/campaigns/{id}/analytics:
     parameters:
@@ -554,11 +638,16 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [campaigns, recipients, deliveries]
+                required: [campaigns, recipients, deliveries, today]
                 properties:
                   campaigns: { type: integer }
                   recipients: { type: integer }
                   deliveries: { $ref: "#/components/schemas/DeliveryStats" }
+                  today:
+                    type: object
+                    description: Emails counted against the daily limit. The day changes at midnight UTC.
+                    required: [used, limit]
+                    properties: { used: { type: integer }, limit: { type: integer } }
         "401": { $ref: "#/components/responses/Unauthorized" }
 
   /api/unsubscribe:
@@ -723,7 +812,7 @@ components:
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
     CampaignStatus:
-      enum: [DRAFT, QUEUED, PROCESSING, COMPLETED, FAILED]
+      enum: [DRAFT, SCHEDULED, QUEUED, PROCESSING, COMPLETED, FAILED]
     CampaignInput:
       type: object
       description: |
@@ -745,7 +834,7 @@ components:
         body: { type: string, minLength: 1, maxLength: 50000 }
     CampaignSummary:
       type: object
-      required: [id, name, subject, status, recipientCount, deliveries, launchedAt, completedAt, createdAt, updatedAt]
+      required: [id, name, subject, status, recipientCount, deliveries, scheduledAt, scheduleError, launchedAt, completedAt, createdAt, updatedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -753,6 +842,8 @@ components:
         status: { $ref: "#/components/schemas/CampaignStatus" }
         recipientCount: { type: integer }
         deliveries: { $ref: "#/components/schemas/DeliveryStats" }
+        scheduledAt: { type: [string, "null"], format: date-time }
+        scheduleError: { type: [string, "null"], description: Why a scheduled launch did not happen }
         launchedAt: { type: [string, "null"], format: date-time }
         completedAt: { type: [string, "null"], format: date-time }
         createdAt: { type: string, format: date-time }

@@ -12,6 +12,8 @@ const settings = commonEnvSchema.extend({
   UNSUBSCRIBE_SECRET: secretField,
   // Where recipients reach the API. Used in unsubscribe links.
   PUBLIC_API_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:3000"),
+  // The web app. Used in password reset links.
+  PUBLIC_WEB_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:5173"),
   SIMULATED_DELAY_MS: z.coerce.number().int().min(0).max(60_000).default(200),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(5),
   // One limit for all workers together. Match it to the provider's limit.
@@ -33,6 +35,7 @@ const workerEnvSchema = settings.superRefine((env, context) => {
   if (env.NODE_ENV === "production") {
     // Mail apps ignore one-click unsubscribe links without HTTPS.
     require(env.PUBLIC_API_URL.startsWith("https:"), "PUBLIC_API_URL", "must use https in production");
+    require(env.PUBLIC_WEB_URL.startsWith("https:"), "PUBLIC_WEB_URL", "must use https in production");
   }
 });
 

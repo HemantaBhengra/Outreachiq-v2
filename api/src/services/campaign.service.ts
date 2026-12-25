@@ -3,6 +3,7 @@ import type { CampaignRepository } from "../repositories/campaign.repository";
 import type { RecipientRepository } from "../repositories/recipient.repository";
 import type { SuppressionRepository } from "../repositories/suppression.repository";
 import type { UserRepository } from "../repositories/user.repository";
+import type { DailyLimit } from "../utils/dailyLimit";
 import { AppError, notFoundError, serviceUnavailable } from "../utils/errors";
 import type { CampaignInput, CampaignListInput, CampaignUpdate } from "../validators/campaign.validator";
 import type { PageInput } from "../validators/common";
@@ -12,11 +13,14 @@ interface CampaignServiceOptions {
   recipients: RecipientRepository;
   users: UserRepository;
   suppressions: SuppressionRepository;
+  dailyLimit: DailyLimit;
   logger: Logger;
   /** Puts the saved deliveries of a campaign into the queue. */
   dispatch: (campaignId: string) => void;
   queueTest: (campaignId: string, userId: string) => Promise<unknown>;
 }
+
+const noRecipients = () => new AppError(409, "NO_ELIGIBLE_RECIPIENTS", "The campaign has nobody to send to");
 
 export type CampaignService = ReturnType<typeof createCampaignService>;
 
@@ -25,6 +29,7 @@ export function createCampaignService({
   recipients,
   users,
   suppressions,
+  dailyLimit,
   logger,
   dispatch,
   queueTest,
@@ -91,18 +96,32 @@ export function createCampaignService({
       if (await suppressions.has(userId, user.email)) {
         throw new AppError(409, "RECIPIENT_SUPPRESSED", "Your own address has opted out of your emails");
       }
+      await dailyLimit.use(userId, 1);
       await queueTest(id, userId).catch((error: unknown) => {
         throw serviceUnavailable(error);
       });
       return { email: user.email };
     },
 
+    /** The worker launches it when the time comes. Until then it cannot be changed. */
+    async schedule(userId: string, id: string, sendAt: Date) {
+      const { recipientCount } = await get(userId, id);
+      if (recipientCount === 0) throw noRecipients();
+      await dailyLimit.checkPossible(recipientCount);
+      return (await campaigns.schedule(userId, id, sendAt)) ?? refuseNotDraft(userId, id);
+    },
+
+    async unschedule(userId: string, id: string) {
+      return (
+        (await campaigns.unschedule(userId, id)) ??
+        refuse(userId, id, "CAMPAIGN_NOT_SCHEDULED", "This campaign is not waiting to be sent")
+      );
+    },
+
     async launch(userId: string, id: string) {
-      const result = await campaigns.launch(userId, id);
-      if (result === "not_draft") return refuseNotDraft(userId, id);
-      if (result === "no_recipients") {
-        throw new AppError(409, "NO_ELIGIBLE_RECIPIENTS", "The campaign has nobody to send to");
-      }
+      const result = await dailyLimit.guard(() => campaigns.launch(userId, id, dailyLimit.limit));
+      if (result === "wrong_status") return refuseNotDraft(userId, id);
+      if (result === "no_recipients") throw noRecipients();
       logger.info("campaign_launched", { campaignId: id, ...result });
 
       dispatch(id);

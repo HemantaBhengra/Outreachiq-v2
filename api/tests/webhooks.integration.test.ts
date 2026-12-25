@@ -125,9 +125,10 @@ it("counts deliveries for one campaign and for the user, without other users' da
   const stats = {
     total: 1, pending: 0, queued: 0, processing: 0, accepted: 0, delivered: 1, bounced: 0, failed: 0, suppressed: 0, unknown: 0,
   };
+  const today = { used: 0, limit: 100_000 };
   expect((await ann.get(`/campaigns/${campaignId}/analytics`)).body).toEqual(stats);
-  expect((await ann.get("/analytics/overview")).body).toEqual({ campaigns: 1, recipients: 1, deliveries: stats });
+  expect((await ann.get("/analytics/overview")).body).toEqual({ campaigns: 1, recipients: 1, deliveries: stats, today });
   expect((await bob.get("/analytics/overview")).body).toEqual({
-    campaigns: 0, recipients: 0, deliveries: { ...stats, total: 0, delivered: 0 },
+    campaigns: 0, recipients: 0, deliveries: { ...stats, total: 0, delivered: 0 }, today,
   });
 });

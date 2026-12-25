@@ -1,23 +1,28 @@
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
 import { personalize } from "@outreachiq/shared/personalize";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
-import { emailJobSchema, MAX_ATTEMPTS, testEmailJobSchema } from "@outreachiq/shared/queue";
+import { emailJobSchema, MAX_ATTEMPTS, passwordResetJobSchema, testEmailJobSchema } from "@outreachiq/shared/queue";
+import type { Redis } from "@outreachiq/shared/redis";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import { type EmailProvider, EmailRejectedError } from "../providers/emailProvider";
 import { completeFinishedCampaigns } from "../services/campaignCompletion";
 import { addUnsubscribe } from "../services/emailContent";
-import { sendTestEmail, type TestEmailResult } from "./testEmail";
+import { sendPasswordReset } from "./passwordResetEmail";
+import { type DirectEmailResult, sendTestEmail } from "./testEmail";
 
 /** Shorter than the shutdown limit, so a stopping worker can finish its sends. */
 const SEND_TIMEOUT_MS = 10_000;
 
 interface ProcessorOptions {
   prisma: PrismaClient;
+  redis: Redis;
   provider: EmailProvider;
   logger: Logger;
   /** For unsubscribe links. */
   unsubscribeSecret: string;
   publicApiUrl: string;
+  /** For password reset links. */
+  publicWebUrl: string;
   sendTimeoutMs?: number;
 }
 
@@ -34,21 +39,31 @@ export class RetryLaterError extends Error {
 /** Handles one job from the queue. */
 export function createEmailProcessor({
   prisma,
+  redis,
   provider,
   logger,
   unsubscribeSecret,
   publicApiUrl,
+  publicWebUrl,
   sendTimeoutMs = SEND_TIMEOUT_MS,
 }: ProcessorOptions) {
   const unsubscribeTokens = createUnsubscribeTokens(unsubscribeSecret);
 
-  return async (job: { id: string | number; data: unknown }): Promise<EmailResult | TestEmailResult> => {
+  return async (job: { id: string | number; data: unknown }): Promise<EmailResult | DirectEmailResult> => {
     const test = testEmailJobSchema.safeParse(job.data);
     if (test.success) {
       const log = logger.child({ jobId: job.id, campaignId: test.data.testCampaignId });
       const signal = AbortSignal.timeout(sendTimeoutMs);
       const result = await sendTestEmail(test.data, { prisma, provider, log, jobId: job.id, signal });
       log.info("test_email_finished", { ...result });
+      return result;
+    }
+    const reset = passwordResetJobSchema.safeParse(job.data);
+    if (reset.success) {
+      const log = logger.child({ jobId: job.id });
+      const signal = AbortSignal.timeout(sendTimeoutMs);
+      const result = await sendPasswordReset(reset.data, { prisma, redis, provider, log, publicWebUrl, signal });
+      log.info("password_reset_email_finished", { ...result });
       return result;
     }
 

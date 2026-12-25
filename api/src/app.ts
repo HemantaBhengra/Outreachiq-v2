@@ -1,7 +1,8 @@
 import { dispatchPending } from "@outreachiq/shared/dispatch";
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
-import { type EmailQueue, testEmailJobOptions } from "@outreachiq/shared/queue";
+import { type EmailQueue, urgentJobOptions } from "@outreachiq/shared/queue";
 import type { Redis } from "@outreachiq/shared/redis";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import cors from "cors";
@@ -31,6 +32,7 @@ import { createDeadLetterService } from "./services/deadLetter.service";
 import { createRecipientService } from "./services/recipient.service";
 import { createTokenService } from "./services/token.service";
 import { createWebhookService } from "./services/webhook.service";
+import { createDailyLimit } from "./utils/dailyLimit";
 
 export interface AppOptions {
   config: Omit<ApiConfig, "DATABASE_URL" | "REDIS_URL">;
@@ -74,7 +76,14 @@ export function createApp({ config, logger, prisma, redis, queue }: AppOptions):
   app.use(healthRoutes({ prisma, redis }, logger));
   const unsubscribeTokens = createUnsubscribeTokens(config.UNSUBSCRIBE_SECRET);
   app.use("/api/unsubscribe", unsubscribeRoutes({ tokens: unsubscribeTokens, suppressions }));
-  app.use("/api/auth", authRoutes({ auth: createAuthService({ users, tokens }), tokens, redis }));
+  const auth = createAuthService({
+    users,
+    tokens,
+    resets: createPasswordResets(redis),
+    queueReset: (passwordResetUserId) => queue.add({ passwordResetUserId }, urgentJobOptions()),
+    logger,
+  });
+  app.use("/api/auth", authRoutes({ auth, tokens, redis }));
   app.use("/api/recipients", authenticate(tokens), recipientRoutes(createRecipientService(recipients)));
   // The deliveries are already saved, so a response does not wait for Redis. If
   // this fails, the worker's sweep queues them later.
@@ -83,20 +92,22 @@ export function createApp({ config, logger, prisma, redis, queue }: AppOptions):
       logger.error("dispatch_failed", { campaignId, ...errorFields(error) });
     });
   };
+  const dailyLimit = createDailyLimit(prisma, config.DAILY_EMAIL_LIMIT);
   const campaignService = createCampaignService({
     campaigns,
     recipients,
     users,
     suppressions,
+    dailyLimit,
     logger,
     dispatch,
-    queueTest: (testCampaignId, userId) => queue.add({ testCampaignId, userId }, testEmailJobOptions()),
+    queueTest: (testCampaignId, userId) => queue.add({ testCampaignId, userId }, urgentJobOptions()),
   });
   app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService, redis));
-  const deadLetterService = createDeadLetterService(createDeadLetterRepository(prisma), dispatch);
+  const deadLetterService = createDeadLetterService(createDeadLetterRepository(prisma), dailyLimit, dispatch);
   app.use("/api/dead-letters", authenticate(tokens), deadLetterRoutes(deadLetterService));
 
-  app.use("/api/analytics", authenticate(tokens), analyticsRoutes(prisma));
+  app.use("/api/analytics", authenticate(tokens), analyticsRoutes(prisma, config.DAILY_EMAIL_LIMIT));
 
   app.use(notFound);
   app.use(errorHandler(logger));

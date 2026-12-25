@@ -22,8 +22,9 @@ with the real SDK against a local fake server, not yet with a real account.
 - Resend support with signed webhooks for delivered, bounced and complained emails
 - Analytics counted from stored deliveries, without open or click tracking
 
-Not included: scheduled sending, HTML emails, email verification, password reset, and
-stopping a campaign after its launch.
+- Scheduled sending, a daily email limit per user, and password reset by email
+
+Not included: HTML emails, email verification, and stopping a campaign after its launch.
 
 ## Technology
 
@@ -85,9 +86,9 @@ settings at startup and stop with a list of the invalid ones.
 
 | Used by | Variables |
 | --- | --- |
-| API and worker | `NODE_ENV`, `LOG_LEVEL`, `DATABASE_URL`, `REDIS_URL`, `UNSUBSCRIBE_SECRET` |
+| API and worker | `NODE_ENV`, `LOG_LEVEL`, `DATABASE_URL`, `REDIS_URL`, `UNSUBSCRIBE_SECRET`, `DAILY_EMAIL_LIMIT` |
 | API | `API_PORT`, `CORS_ORIGINS`, `TRUST_PROXY_HOPS`, `JWT_SECRET`, `JWT_TTL_MINUTES`, `RESEND_WEBHOOK_SECRET` |
-| Worker | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_API_URL`, `SIMULATED_DELAY_MS`, `WORKER_CONCURRENCY`, `EMAILS_PER_SECOND`, `RETRY_DELAY_SECONDS`, `STUCK_AFTER_SECONDS`, `SWEEP_INTERVAL_SECONDS` |
+| Worker | `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `PUBLIC_API_URL`, `PUBLIC_WEB_URL`, `SIMULATED_DELAY_MS`, `WORKER_CONCURRENCY`, `EMAILS_PER_SECOND`, `RETRY_DELAY_SECONDS`, `STUCK_AFTER_SECONDS`, `SWEEP_INTERVAL_SECONDS` |
 | Web app, at build time | `VITE_API_URL` |
 | Docker Compose | `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `WEB_PORT` |
 
@@ -127,6 +128,8 @@ Lists return `{ data, pagination }` and errors return
 - Login returns a signed JWT that lasts `JWT_TTL_MINUTES`. Clients send it as
   `Authorization: Bearer <token>`.
 - Logout stores the token's ID in Redis until the token would have expired.
+- A password reset link works once, for one hour, and signs out every device. With the
+  simulated provider nobody receives it.
 - Registration and login each allow 10 requests per client every 15 minutes.
 - If Redis is down, these checks cannot run, so the API answers 503.
 
@@ -163,6 +166,14 @@ flowchart LR
 - `ACCEPTED` means the provider took the email. It does not mean it was delivered.
 - A campaign is `COMPLETED` when no delivery is unfinished, or `FAILED` when every
   delivery failed.
+
+### Scheduling and the daily limit
+
+- A `SCHEDULED` campaign is locked. The worker's sweep launches it, so it starts within
+  `SWEEP_INTERVAL_SECONDS` of its time, or as soon as a worker runs again.
+- If it cannot start, it becomes a draft again and shows the reason.
+- `DAILY_EMAIL_LIMIT` counts launches, retries from the dead-letter list and test emails
+  for each user. The day changes at midnight UTC.
 
 ### Idempotency
 

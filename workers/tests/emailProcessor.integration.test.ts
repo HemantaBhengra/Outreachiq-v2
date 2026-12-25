@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { useTestServices } from "../../tests/testDatabase";
+import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import { createEmailProcessor, RetryLaterError } from "../src/processors/emailProcessor";
 import { type EmailMessage, EmailRejectedError } from "../src/providers/emailProvider";
 import { startSweeper } from "../src/services/sweeper";
 
-const { lines, logger, prisma, queue } = useTestServices();
+const { lines, logger, prisma, queue, redis } = useTestServices();
 
 const unsubscribeSecret = process.env.UNSUBSCRIBE_SECRET!;
 const DAY = 24 * 60 * 60 * 1_000;
@@ -40,7 +41,7 @@ async function launched(count: number) {
 
 function setup() {
   const send = vi.fn(async ({ idempotencyKey }: EmailMessage) => ({ messageId: `m-${idempotencyKey}` }));
-  return { send, process: createEmailProcessor({ prisma, logger, provider: { name: "fake", idempotencyWindowMs: DAY, send }, sendTimeoutMs: 100, unsubscribeSecret, publicApiUrl: "https://api.example.com" }) };
+  return { send, process: createEmailProcessor({ prisma, redis, logger, provider: { name: "fake", idempotencyWindowMs: DAY, send }, sendTimeoutMs: 100, unsubscribeSecret, publicApiUrl: "https://api.example.com", publicWebUrl: "https://app.example.com" }) };
 }
 
 describe("processing a job", () => {
@@ -205,6 +206,25 @@ describe("test emails", () => {
   });
 });
 
+describe("password reset emails", () => {
+  it("sends a link that works, without logging or queueing its secret", async () => {
+    const { send, process } = setup();
+    const { id } = await prisma.user.create({ data: { name: "http://evil.example", email: "ann@example.com", passwordHash: "x" } });
+    const job = { id: "1", data: { passwordResetUserId: id } };
+    send.mockRejectedValueOnce(new Error("busy"));
+    await expect(process(job)).rejects.toThrow("busy");
+    expect(await process(job)).toEqual({ outcome: "accepted" });
+    const { to, text } = send.mock.calls[1]![0];
+    expect(to).toBe("ann@example.com");
+    expect(text).not.toContain("evil");
+    const token = /https:\/\/app\.example\.com\/reset-password#token=(\S+)/.exec(text)![1]!;
+    expect(lines.join("\n")).not.toContain(token);
+    expect(await redis.get(`auth:reset:${id}`)).not.toContain(token.split(".")[1]);
+    expect(await createPasswordResets(redis).redeem(token)).toBe(id);
+    expect(await process({ id: "2", data: { passwordResetUserId: "gone" } })).toEqual({ outcome: "skipped" });
+  });
+});
+
 describe("retries", () => {
   it("retries a temporary error with the same key, and gives up after three attempts", async () => {
     const { send, process } = setup();
@@ -279,10 +299,43 @@ describe("with webhooks", () => {
 describe("the sweep", () => {
   const sweepOnce = async (intervalMs: number) => {
     const sweeper = startSweeper({
-      prisma, queue, logger, intervalMs, stuckAfterMs: 60_000, idempotencyWindowMs: DAY,
+      prisma, queue, logger, intervalMs, stuckAfterMs: 60_000, idempotencyWindowMs: DAY, dailyLimit: 2,
     });
     await sweeper.stop();
   };
+
+  const scheduled = async (scheduledAt: Date, emails: string[]) => {
+    const user = await prisma.user.upsert({
+      where: { email: "ann@example.com" }, update: {}, create: { name: "Ann", email: "ann@example.com", passwordHash: "x" },
+    });
+    const { id } = await prisma.campaign.create({
+      data: {
+        userId: user.id, name: "n", subject: "s", body: "b", status: "SCHEDULED", scheduledAt,
+        recipients: { create: emails.map((email) => ({ recipient: { create: { userId: user.id, name: "R", email } } })) },
+      },
+    });
+    return () => prisma.campaign.findUniqueOrThrow({ where: { id }, include: { deliveries: true } });
+  };
+
+  it("starts a scheduled campaign when it is due, once, even with two workers", async () => {
+    const due = await scheduled(ago(1_000), ["a@example.com", "b@example.com"]);
+    const later = await scheduled(new Date(Date.now() + 60_000), ["c@example.com"]);
+    await Promise.all([sweepOnce(60_000), sweepOnce(60_000)]);
+    expect(await due()).toMatchObject({ status: "QUEUED", launchedAt: expect.any(Date), scheduleError: null });
+    expect((await due()).deliveries.map((delivery) => delivery.status)).toEqual(["QUEUED", "QUEUED"]);
+    expect(await queue.getWaitingCount()).toBe(2);
+    expect((await later()).status).toBe("SCHEDULED");
+  });
+
+  it("turns a scheduled campaign back into a draft, with the reason, when it cannot start", async () => {
+    const tooMany = await scheduled(ago(2_000), ["a@example.com", "b@example.com", "c@example.com"]);
+    const nobody = await scheduled(ago(1_000), []);
+    await sweepOnce(60_000);
+    expect(await tooMany()).toMatchObject({
+      status: "DRAFT", scheduledAt: null, launchedAt: null, scheduleError: expect.stringContaining("2 emails a day"), deliveries: [],
+    });
+    expect(await nobody()).toMatchObject({ status: "DRAFT", scheduleError: "There was nobody to send to." });
+  });
 
   it("queues deliveries that were left PENDING, but not brand-new ones", async () => {
     const { jobs, delivery } = await launched(2);

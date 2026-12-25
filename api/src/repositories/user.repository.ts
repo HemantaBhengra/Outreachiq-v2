@@ -27,6 +27,15 @@ export const createUserRepository = (prisma: PrismaClient) => ({
   findById: (id: string): Promise<PublicUser | null> =>
     prisma.user.findUnique({ where: { id }, select: publicFields }),
 
+  findByEmail: (email: string): Promise<PublicUser | null> =>
+    prisma.user.findUnique({ where: { email }, select: publicFields }),
+
+  /** False if the account no longer exists. */
+  async updatePassword(id: string, passwordHash: string): Promise<boolean> {
+    const { count } = await prisma.user.updateMany({ where: { id }, data: { passwordHash } });
+    return count === 1;
+  },
+
   async updateName(id: string, name: string): Promise<PublicUser | null> {
     try {
       return await prisma.user.update({ where: { id }, data: { name }, select: publicFields });

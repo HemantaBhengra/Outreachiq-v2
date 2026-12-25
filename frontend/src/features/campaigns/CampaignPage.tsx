@@ -13,12 +13,13 @@ import { formatDate, formatNumber, plural } from "../../utils/format";
 import { sentCount, waitingCount } from "../../utils/stats";
 import { CampaignRecipients } from "./CampaignRecipients";
 import { EmailPreview } from "./EmailPreview";
-import { isActive, useCampaign } from "./queries";
+import { isActive, useCampaign, useOverview } from "./queries";
+import { ScheduleDialog } from "./ScheduleDialog";
 
 function CampaignDetails({ campaign }: { campaign: Campaign }) {
   const { id, status, deliveries, recipientCount } = campaign;
   const navigate = useNavigate();
-  const [confirm, setConfirm] = useState<"launch" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"launch" | "schedule" | "delete" | null>(null);
   const [launched, setLaunched] = useState<LaunchResult | null>(null);
   const launch = useApiMutation(
     () => campaignsApi.launch(id),
@@ -32,7 +33,10 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
     () => campaignsApi.remove(id),
     () => navigate("/campaigns", { replace: true })
   );
+  const unschedule = useApiMutation(() => campaignsApi.unschedule(id));
+  const today = useOverview().data?.today;
   const draft = status === "DRAFT";
+  const scheduled = status === "SCHEDULED";
 
   return (
     <>
@@ -48,11 +52,19 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
                 <Button variant="secondary" busy={test.isPending} onClick={() => test.mutate(undefined)}>
                   Send me a test
                 </Button>
+                <Button variant="secondary" disabled={recipientCount === 0} onClick={() => setConfirm("schedule")}>
+                  Schedule
+                </Button>
                 <Button disabled={recipientCount === 0} onClick={() => setConfirm("launch")}>
                   <Send aria-hidden className="size-4" />
                   Launch
                 </Button>
               </>
+            )}
+            {scheduled && (
+              <Button variant="secondary" busy={unschedule.isPending} onClick={() => unschedule.mutate(undefined)}>
+                Cancel schedule
+              </Button>
             )}
             {!isActive(campaign) && (
               <Button variant="secondary" onClick={() => setConfirm("delete")}>
@@ -64,9 +76,16 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
       />
       <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
         <StatusBadge status={status} />
+        {scheduled && <span>Goes out {formatDate(campaign.scheduledAt)}</span>}
         {campaign.launchedAt && <span>Launched {formatDate(campaign.launchedAt)}</span>}
         {campaign.completedAt && <span>Finished {formatDate(campaign.completedAt)}</span>}
       </div>
+      {campaign.scheduleError && (
+        <p role="alert" className="rounded-sm border border-seal bg-white p-3 text-sm text-seal">
+          This campaign was not sent at its scheduled time. {campaign.scheduleError}
+        </p>
+      )}
+      {scheduled && unschedule.error && <ErrorAlert error={unschedule.error} />}
       {draft && test.data && <Notice>Test on its way to {test.data.email}. It can take a minute to arrive.</Notice>}
       {draft && test.error && <ErrorAlert error={test.error} />}
       {launched && (
@@ -75,7 +94,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           {launched.suppressed > 0 && ` ${plural(launched.suppressed, "recipient")} opted out and will get nothing.`}
         </Notice>
       )}
-      {!draft && (
+      {!draft && !scheduled && (
         <Stats columns={6} live>
           <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
           <Stat label="Sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
@@ -100,8 +119,15 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
             “{campaign.subject}” goes to {plural(recipientCount, "recipient")}, except anyone who opted out. A launch
             cannot be stopped or changed.
           </p>
+          {today && (
+            <p className="mt-2">
+              You can send {plural(Math.max(0, today.limit - today.used), "more email")} today, of {formatNumber(today.limit)}{" "}
+              a day.
+            </p>
+          )}
         </ConfirmDialog>
       )}
+      {confirm === "schedule" && <ScheduleDialog campaign={campaign} onClose={() => setConfirm(null)} />}
       {confirm === "delete" && (
         <ConfirmDialog
           title="Delete this campaign?"

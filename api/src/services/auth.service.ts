@@ -1,7 +1,9 @@
+import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import type { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import type { PublicUser, UserRepository } from "../repositories/user.repository";
-import { AppError } from "../utils/errors";
+import { AppError, serviceUnavailable } from "../utils/errors";
 import { hashPassword, verifyPassword } from "../utils/password";
-import type { LoginInput, ProfileInput, RegisterInput } from "../validators/auth.validator";
+import type { LoginInput, ProfileInput, RegisterInput, ResetPasswordInput } from "../validators/auth.validator";
 import type { AuthContext, TokenService } from "./token.service";
 
 export interface Session {
@@ -12,11 +14,14 @@ export interface Session {
 interface AuthServiceOptions {
   users: UserRepository;
   tokens: TokenService;
+  resets: ReturnType<typeof createPasswordResets>;
+  queueReset: (userId: string) => Promise<unknown>;
+  logger: Logger;
 }
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
-export const createAuthService = ({ users, tokens }: AuthServiceOptions) => ({
+export const createAuthService = ({ users, tokens, resets, queueReset, logger }: AuthServiceOptions) => ({
   async register({ name, email, password }: RegisterInput): Promise<Session> {
     const user = await users.create({ name, email, passwordHash: await hashPassword(password) });
     if (!user) throw new AppError(409, "EMAIL_TAKEN", "An account with this email already exists");
@@ -31,6 +36,27 @@ export const createAuthService = ({ users, tokens }: AuthServiceOptions) => ({
     }
     const { passwordHash: _hash, ...user } = found;
     return { user, token: tokens.issue(user.id) };
+  },
+
+  /** Never says whether the account exists. Problems are only logged, for the same reason. */
+  async requestPasswordReset(email: string): Promise<void> {
+    const user = await users.findByEmail(email);
+    if (!user) return;
+    // Not awaited: a slower answer would reveal that the account exists.
+    resets
+      .allowRequest(user.id)
+      .then((allowed) => (allowed ? queueReset(user.id) : logger.warn("password_reset_limited", { userId: user.id })))
+      .catch((error: unknown) => logger.error("password_reset_failed", { userId: user.id, ...errorFields(error) }));
+  },
+
+  async resetPassword({ token, password }: ResetPasswordInput): Promise<void> {
+    const userId = await resets.redeem(token).catch((error: unknown) => {
+      throw serviceUnavailable(error);
+    });
+    if (!userId || !(await users.updatePassword(userId, await hashPassword(password)))) {
+      throw new AppError(400, "INVALID_RESET_LINK", "This link has expired or was already used. Ask for a new one.");
+    }
+    await tokens.signOutEverywhere(userId);
   },
 
   logout: (auth: AuthContext) => tokens.revoke(auth),

@@ -14,6 +14,8 @@ export const commonEnvSchema = z.object({
   LOG_LEVEL: z.enum(["debug", "info", "warn", "error"]).default("info"),
   DATABASE_URL: urlWithProtocol("postgresql:", "postgres:"),
   REDIS_URL: urlWithProtocol("redis:", "rediss:"),
+  /** Emails one user may send per day. The worker needs it for scheduled campaigns. */
+  DAILY_EMAIL_LIMIT: z.coerce.number().int().min(1).max(1_000_000).default(100),
 });
 
 /**

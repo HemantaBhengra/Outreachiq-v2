@@ -47,10 +47,12 @@ try {
       : createSimulatedProvider({ delayMs: config.SIMULATED_DELAY_MS });
   const processEmail = createEmailProcessor({
     prisma,
+    redis,
     provider,
     logger,
     unsubscribeSecret: config.UNSUBSCRIBE_SECRET,
     publicApiUrl: config.PUBLIC_API_URL,
+    publicWebUrl: config.PUBLIC_WEB_URL,
   });
   queue
     .process(config.WORKER_CONCURRENCY, processEmail)
@@ -63,6 +65,7 @@ try {
     intervalMs: config.SWEEP_INTERVAL_SECONDS * 1_000,
     stuckAfterMs: config.STUCK_AFTER_SECONDS * 1_000,
     idempotencyWindowMs: provider.idempotencyWindowMs,
+    dailyLimit: config.DAILY_EMAIL_LIMIT,
   });
   steps.unshift({ name: "sweeper", run: sweeper.stop });
 

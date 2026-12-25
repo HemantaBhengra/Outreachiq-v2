@@ -4,7 +4,7 @@ import { errorMessage, fieldErrors } from "../src/lib/errors";
 import { campaignSchema, registerSchema } from "../src/lib/validation";
 import type { DeliveryStats } from "../src/types/api";
 import { decodeText, parseCsv, readRecipients } from "../src/utils/csv";
-import { formatPercent } from "../src/utils/format";
+import { formatPercent, toLocalInput } from "../src/utils/format";
 import { rates, sentCount, waitingCount } from "../src/utils/stats";
 
 const none: DeliveryStats = {
@@ -76,6 +76,10 @@ it("refuses a mistyped placeholder before the form is sent", () => {
   const campaign = { name: "a", subject: "Hi {{first_name}}", body: "b" };
   expect(campaignSchema.safeParse(campaign).success).toBe(true);
   expect(campaignSchema.safeParse({ ...campaign, body: "{{frist_name}}" }).success).toBe(false);
+});
+
+it("fills a date field with local time", () => {
+  expect(toLocalInput(new Date(2026, 11, 28, 9, 5))).toBe("2026-12-28T09:05");
 });
 
 it("checks forms with the API's limits", () => {

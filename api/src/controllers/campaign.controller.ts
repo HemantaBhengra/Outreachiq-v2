@@ -7,6 +7,7 @@ import {
   campaignSchema,
   campaignUpdateSchema,
   removeRecipientsSchema,
+  scheduleSchema,
 } from "../validators/campaign.validator";
 import { pageSchema, parseId, parseInput } from "../validators/common";
 
@@ -55,6 +56,16 @@ export const createCampaignController = (campaigns: CampaignService) => {
     res.status(202).json(await campaigns.sendTest(getAuth(req).userId, parseId(req.params, "Campaign")));
   };
 
+  const schedule: RequestHandler = async (req, res) => {
+    const id = parseId(req.params, "Campaign");
+    const { sendAt } = parseInput(scheduleSchema, req.body);
+    res.json(await campaigns.schedule(getAuth(req).userId, id, sendAt));
+  };
+
+  const unschedule: RequestHandler = async (req, res) => {
+    res.json(await campaigns.unschedule(getAuth(req).userId, parseId(req.params, "Campaign")));
+  };
+
   const launch: RequestHandler = async (req, res) => {
     res.status(202).json(await campaigns.launch(getAuth(req).userId, parseId(req.params, "Campaign")));
   };
@@ -74,6 +85,8 @@ export const createCampaignController = (campaigns: CampaignService) => {
     addRecipients,
     removeRecipients,
     sendTest,
+    schedule,
+    unschedule,
     launch,
     analytics,
   };

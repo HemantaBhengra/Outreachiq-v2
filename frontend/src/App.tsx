@@ -3,6 +3,7 @@ import { lazy } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router";
 import { EmptyState } from "./components/Feedback";
 import { LoginPage, RegisterPage } from "./features/auth/AuthPage";
+import { ForgotPasswordPage, ResetPasswordPage } from "./features/auth/PasswordPages";
 import { PrivateRoute, PublicOnlyRoute } from "./features/auth/RouteGuards";
 import { EditCampaignPage, NewCampaignPage } from "./features/campaigns/CampaignFormPage";
 import { CampaignPage } from "./features/campaigns/CampaignPage";
@@ -34,7 +35,9 @@ export const App = () => (
         <Route element={<PublicOnlyRoute />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         </Route>
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<PrivateRoute />}>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />

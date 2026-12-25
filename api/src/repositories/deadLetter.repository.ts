@@ -1,3 +1,4 @@
+import { useDailyLimit } from "@outreachiq/shared/dailyLimit";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
 import { type Page, pageArgs, toPage } from "../utils/pagination";
 import type { PageInput } from "../validators/common";
@@ -39,8 +40,8 @@ export const createDeadLetterRepository = (prisma: PrismaClient) => ({
     return toPage(data, total, page);
   },
 
-  /** Makes the delivery PENDING with all its attempts, and reopens its campaign. */
-  retry: (userId: string, id: string): Promise<{ campaignId: string } | "not_found" | "not_failed"> =>
+  /** Counts as one more email. Makes the delivery PENDING with all its attempts, and reopens its campaign. */
+  retry: (userId: string, id: string, dailyLimit: number): Promise<{ campaignId: string } | "not_found" | "not_failed"> =>
     prisma.$transaction(async (tx) => {
       const delivery = await tx.emailDelivery.findFirst({
         where: { id, campaign: { userId } },
@@ -55,6 +56,7 @@ export const createDeadLetterRepository = (prisma: PrismaClient) => ({
       });
       if (count === 0) return "not_failed";
 
+      await useDailyLimit(tx, userId, 1, dailyLimit);
       await tx.campaign.updateMany({
         where: { id: delivery.campaignId, status: { in: ["COMPLETED", "FAILED"] } },
         data: { status: "PROCESSING", completedAt: null },

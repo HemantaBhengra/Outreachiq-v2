@@ -19,6 +19,8 @@ export function authRoutes({ auth, tokens, redis }: AuthRouteOptions): Router {
   const router = Router();
   router.post("/register", limit("register"), controller.register);
   router.post("/login", limit("login"), controller.login);
+  router.post("/forgot-password", limit("forgot-password"), controller.forgotPassword);
+  router.post("/reset-password", limit("reset-password"), controller.resetPassword);
   router.post("/logout", authenticate(tokens), controller.logout);
   router.get("/me", authenticate(tokens), controller.me);
   router.patch("/me", authenticate(tokens), controller.updateMe);

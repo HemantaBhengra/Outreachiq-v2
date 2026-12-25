@@ -17,6 +17,7 @@ it.each([
   ["EMAIL_FROM", { EMAIL_FROM: "" }],
   ["EMAIL_FROM", { EMAIL_FROM: "Ann" }],
   ["PUBLIC_API_URL", { NODE_ENV: "production", PUBLIC_API_URL: "http://api.example.com" }],
+  ["PUBLIC_WEB_URL", { NODE_ENV: "production", PUBLIC_API_URL: "https://api.example.com" }],
 ])("reports a wrong %s", (name, change) => {
   expect(() => loadWorkerConfig({ ...resend, ...change })).toThrow(name);
 });

@@ -11,6 +11,7 @@ describe("parseEnv", () => {
     expect(parseEnv(commonEnvSchema, { ...valid, LOG_LEVEL: "" })).toEqual({
       ...valid,
       NODE_ENV: "development",
+      DAILY_EMAIL_LIMIT: 100,
       LOG_LEVEL: "info",
     });
   });

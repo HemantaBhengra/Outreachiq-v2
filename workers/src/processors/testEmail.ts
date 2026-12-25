@@ -4,7 +4,8 @@ import type { PrismaClient } from "@outreachiq/shared/prisma";
 import type { TestEmailJob } from "@outreachiq/shared/queue";
 import { type EmailProvider, EmailRejectedError } from "../providers/emailProvider";
 
-export type TestEmailResult = { outcome: "accepted" | "failed" | "skipped" };
+/** The result of an email that belongs to no campaign delivery. */
+export type DirectEmailResult = { outcome: "accepted" | "failed" | "skipped" };
 
 interface TestEmailOptions {
   prisma: PrismaClient;
@@ -21,7 +22,7 @@ interface TestEmailOptions {
 export async function sendTestEmail(
   { testCampaignId, userId }: TestEmailJob,
   { prisma, provider, log, jobId, signal }: TestEmailOptions
-): Promise<TestEmailResult> {
+): Promise<DirectEmailResult> {
   const campaign = await prisma.campaign.findUnique({
     where: { id: testCampaignId, userId },
     include: { user: { select: { name: true, email: true } } },

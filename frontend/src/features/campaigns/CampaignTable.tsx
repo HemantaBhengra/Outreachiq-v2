@@ -20,6 +20,10 @@ export const CampaignTable = ({ campaigns }: { campaigns: CampaignSummary[] }) =
         </td>
         <td>
           <StatusBadge status={campaign.status} />
+          {campaign.status === "SCHEDULED" && (
+            <span className="block text-xs text-ink-soft">{formatDate(campaign.scheduledAt)}</span>
+          )}
+          {campaign.scheduleError && <span className="block text-xs text-seal">Was not sent on time</span>}
         </td>
         <td className="num">{formatNumber(campaign.recipientCount)}</td>
         <td className="num">{formatNumber(sentCount(campaign.deliveries))}</td>

@@ -7,6 +7,7 @@
 | Reading another user's data | The user ID from the token is part of every query. Foreign records return 404 | `api/src/repositories/` |
 | Stolen password database | bcrypt with cost 12 | `api/src/utils/password.ts` |
 | Guessing passwords | 10 logins per client every 15 minutes, counted in Redis | `api/src/middleware/rateLimit.ts` |
+| Stealing an account with a reset link | One use, one hour, only a hash is stored, and every device is signed out | `shared/src/passwordReset.ts` |
 | Finding out who has an account at login | The same answer and similar timing for unknown emails | `api/src/utils/password.ts` |
 | Forged login tokens | Signature, fixed algorithm, issuer and expiry are checked. Logout revokes the token | `api/src/services/token.service.ts` |
 | Clients setting protected fields | Unknown fields such as `status` or `userId` are refused | `api/src/validators/` |
@@ -24,13 +25,14 @@
 
 Fix the first four before opening the app to the public.
 
-1. **Email addresses are not verified.** Anyone can register with any address, and any
-   user can send email through the configured provider account.
+1. **Email addresses are not verified.** Anyone can register with any address and send up
+   to `DAILY_EMAIL_LIMIT` emails a day through the configured provider account. One person
+   can register several times.
 2. **Only registration, login and test emails have a request limit.** A signed-in user can create
-   records and launch campaigns without one. The sending rate is limited.
+   records without one. The number of emails is limited per day.
 3. **The login limit counts per client address,** so an attack from many addresses is
    slowed down less.
-4. **There is no password change or reset,** and no way to sign out every device.
+4. **A password can only be changed with a link sent by email.**
 5. **Registration reveals whether an email is taken.** Hiding that needs email
    verification.
 6. **The login token is in `sessionStorage`,** where a script on the page could read it.

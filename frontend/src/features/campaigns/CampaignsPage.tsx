@@ -11,6 +11,7 @@ import { useCampaigns } from "./queries";
 
 const filters: Record<CampaignStatus, string> = {
   DRAFT: "Draft",
+  SCHEDULED: "Scheduled",
   QUEUED: "Queued",
   PROCESSING: "Sending",
   COMPLETED: "Completed",

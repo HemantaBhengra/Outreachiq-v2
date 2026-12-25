@@ -9,6 +9,7 @@ datasource db {
 
 enum CampaignStatus {
   DRAFT
+  SCHEDULED /// Waits for scheduledAt and cannot be changed
   QUEUED
   PROCESSING
   COMPLETED
@@ -43,24 +44,28 @@ model User {
   campaigns    Campaign[]
   recipients   Recipient[]
   suppressions Suppression[]
+  usage        EmailUsage[]
 }
 
 model Campaign {
-  id          String              @id @default(cuid())
-  userId      String
-  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name        String
-  subject     String
-  body        String
-  status      CampaignStatus      @default(DRAFT)
-  launchedAt  DateTime?
-  completedAt DateTime?
-  createdAt   DateTime            @default(now())
-  updatedAt   DateTime            @updatedAt
-  recipients  CampaignRecipient[]
-  deliveries  EmailDelivery[]
+  id            String              @id @default(cuid())
+  userId        String
+  user          User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  subject       String
+  body          String
+  status        CampaignStatus      @default(DRAFT)
+  scheduledAt   DateTime?
+  scheduleError String? /// Why a scheduled launch did not happen
+  launchedAt    DateTime?
+  completedAt   DateTime?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  recipients    CampaignRecipient[]
+  deliveries    EmailDelivery[]
 
   @@index([userId, createdAt])
+  @@index([status, scheduledAt])
 }
 
 model Recipient {
@@ -129,6 +134,17 @@ model DeliveryEvent {
   createdAt       DateTime      @default(now())
 
   @@index([deliveryId])
+}
+
+/// Emails counted against the daily limit. Kept apart from the deliveries, so
+/// deleting a campaign does not lower it.
+model EmailUsage {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date /// In UTC
+  count  Int
+
+  @@id([userId, day])
 }
 
 /// An address this user must not email. It stores the address rather than a
