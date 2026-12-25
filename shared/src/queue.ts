@@ -24,8 +24,14 @@ export type TestEmailJob = z.output<typeof testEmailJobSchema>;
 /** The worker makes the secret link itself, so it is never stored in a job. */
 export const passwordResetJobSchema = z.object({ passwordResetUserId: z.string().min(1) });
 
-export type PasswordResetJob = z.output<typeof passwordResetJobSchema>;
-export type EmailJob = z.output<typeof emailJobSchema> | TestEmailJob | PasswordResetJob;
+/** The same for the code that confirms an address. */
+export const verifyEmailJobSchema = z.object({ verifyEmailUserId: z.string().min(1) });
+
+export type EmailJob =
+  | z.output<typeof emailJobSchema>
+  | TestEmailJob
+  | z.output<typeof passwordResetJobSchema>
+  | z.output<typeof verifyEmailJobSchema>;
 export type EmailQueue = Queue.Queue<EmailJob>;
 
 /** After this many attempts a delivery becomes FAILED. */
@@ -46,7 +52,7 @@ export const emailJobOptions = (deliveryId: string): Queue.JobOptions => ({
   removeOnFail: true,
 });
 
-/** Someone is waiting for a test or a password reset, so it goes in front of campaign emails. */
+/** Someone is waiting for a test, a code or a password reset, so it goes in front of campaign emails. */
 export const urgentJobOptions = (): Queue.JobOptions => ({ ...emailJobOptions(randomUUID()), lifo: true });
 
 interface EmailQueueOptions {

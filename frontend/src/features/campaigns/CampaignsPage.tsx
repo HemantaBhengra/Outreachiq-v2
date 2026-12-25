@@ -16,6 +16,7 @@ const filters: Record<CampaignStatus, string> = {
   PROCESSING: "Sending",
   COMPLETED: "Completed",
   FAILED: "Failed",
+  STOPPED: "Stopped",
 };
 
 export function CampaignsPage() {

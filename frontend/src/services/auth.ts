@@ -9,6 +9,8 @@ export const authApi = {
   forgotPassword: async (input: { email: string }) => void (await http.post("/auth/forgot-password", input)),
   resetPassword: async (input: { token: string; password: string }) =>
     void (await http.post("/auth/reset-password", input)),
+  sendVerification: async () => void (await http.post("/auth/verification")),
+  confirmEmail: async (code: string) => (await http.post<User>("/auth/verification/confirm", { code })).data,
   logout: async () => void (await http.post("/auth/logout")),
   me: async () => (await http.get<User>("/auth/me")).data,
   updateMe: async (input: { name: string }) => (await http.patch<User>("/auth/me", input)).data,

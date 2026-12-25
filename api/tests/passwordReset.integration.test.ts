@@ -6,6 +6,9 @@ import { password, useTestApi } from "./testApi";
 const api = useTestApi();
 const post = (path: string, body: object) => request(api.app).post(`/api/auth/${path}`).send(body);
 const forgot = (email: string) => post("forgot-password", { email });
+/** Registration queues a confirmation code too, which is not counted here. */
+const resetJobs = async () =>
+  (await api.queue.getWaiting()).map((job) => job.data).filter((data) => "passwordResetUserId" in data);
 const resets = createPasswordResets(api.redis);
 const me = (token: string) => request(api.app).get("/api/auth/me").set("Authorization", `Bearer ${token}`);
 
@@ -14,14 +17,14 @@ it("answers the same for known and unknown emails, and queues only the user ID",
   const [known, unknown] = [await forgot("ANN@example.com"), await forgot("bob@example.com")];
   expect([known.status, known.text]).toEqual([202, unknown.text]);
   expect(unknown.status).toBe(202);
-  await expect.poll(async () => (await api.queue.getWaiting()).map((job) => job.data)).toEqual([{ passwordResetUserId: id }]);
+  await expect.poll(resetJobs).toEqual([{ passwordResetUserId: id }]);
 });
 
 it("sends at most three links an hour to one account", async () => {
   await api.register();
   for (let i = 0; i < 5; i += 1) expect((await forgot("ann@example.com")).status).toBe(202);
   await expect.poll(() => api.lines.filter((line) => line.includes("password_reset_limited")).length).toBe(2);
-  expect(await api.queue.getWaitingCount()).toBe(3);
+  expect(await resetJobs()).toHaveLength(3);
 });
 
 it("changes the password once and signs out every device", async () => {

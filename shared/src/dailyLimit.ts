@@ -26,6 +26,14 @@ export async function useDailyLimit(prisma: Database, userId: string, emails: nu
   if (!counted) throw new DailyLimitError(emails, limit, Math.max(0, limit - (await usedToday(prisma, userId))));
 }
 
+/** Gives back emails that were counted on the given day but never sent. */
+export async function returnToDailyLimit(prisma: Database, userId: string, emails: number, countedAt: Date): Promise<void> {
+  const day = countedAt.toISOString().slice(0, 10);
+  await prisma.$executeRaw`
+    UPDATE "EmailUsage" SET "count" = GREATEST(0, "count" - ${emails})
+    WHERE "userId" = ${userId} AND "day" = ${day}::date`;
+}
+
 export class DailyLimitError extends Error {
   override name = "DailyLimitError";
   constructor(emails: number, limit: number, left: number) {

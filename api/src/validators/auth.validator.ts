@@ -13,6 +13,15 @@ export const forgotPasswordSchema = z.object({ email: emailField });
 
 export const resetPasswordSchema = z.object({ token: z.string().min(1).max(200), password: newPassword });
 
+/** Spaces are allowed, because people copy them along. */
+export const verifyEmailSchema = z.strictObject({
+  code: z
+    .string()
+    .max(20)
+    .transform((value) => value.replace(/\s/g, ""))
+    .refine((value) => /^\d{8}$/.test(value), "Enter the 8 digits from the email"),
+});
+
 // The length rules are not repeated here: a wrong password is simply wrong.
 export const loginSchema = z.object({
   email: emailField,

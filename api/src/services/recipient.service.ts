@@ -22,8 +22,9 @@ export const createRecipientService = (recipients: RecipientRepository) => ({
     return result;
   },
 
-  async importMany(userId: string, rows: RecipientInput[]) {
-    const added = await recipients.createMany(userId, rows);
+  async importMany(userId: string, rows: RecipientInput[], groupId?: string) {
+    const added = await recipients.createMany(userId, rows, groupId);
+    if (added === "group_not_found") throw notFoundError("Group");
     return { added, skipped: rows.length - added };
   },
 

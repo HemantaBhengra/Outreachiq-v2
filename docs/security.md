@@ -8,6 +8,7 @@
 | Stolen password database | bcrypt with cost 12 | `api/src/utils/password.ts` |
 | Guessing passwords | 10 logins per client every 15 minutes, counted in Redis | `api/src/middleware/rateLimit.ts` |
 | Stealing an account with a reset link | One use, one hour, only a hash is stored, and every device is signed out | `shared/src/passwordReset.ts` |
+| Sending in someone else's name | Nothing can be sent until the user types in a code from their inbox. Five tries per code, four codes in the first hour | `shared/src/emailVerification.ts` |
 | Finding out who has an account at login | The same answer and similar timing for unknown emails | `api/src/utils/password.ts` |
 | Forged login tokens | Signature, fixed algorithm, issuer and expiry are checked. Logout revokes the token | `api/src/services/token.service.ts` |
 | Clients setting protected fields | Unknown fields such as `status` or `userId` are refused | `api/src/validators/` |
@@ -25,16 +26,15 @@
 
 Fix the first four before opening the app to the public.
 
-1. **Email addresses are not verified.** Anyone can register with any address and send up
-   to `DAILY_EMAIL_LIMIT` emails a day through the configured provider account. One person
-   can register several times.
+1. **One person can register several times.** Each account with its own confirmed address
+   can send up to `DAILY_EMAIL_LIMIT` emails a day through the configured provider account.
 2. **Only registration, login and test emails have a request limit.** A signed-in user can create
    records without one. The number of emails is limited per day.
 3. **The login limit counts per client address,** so an attack from many addresses is
    slowed down less.
 4. **A password can only be changed with a link sent by email.**
-5. **Registration reveals whether an email is taken.** Hiding that needs email
-   verification.
+5. **Registration reveals whether an email is taken.** Hiding that needs a different
+   sign-up, where the answer comes by email.
 6. **The login token is in `sessionStorage`,** where a script on the page could read it.
    An `httpOnly` cookie would prevent that, but needs protection against forged requests.
 7. **The address in an unsubscribe link is readable,** because the token is signed, not

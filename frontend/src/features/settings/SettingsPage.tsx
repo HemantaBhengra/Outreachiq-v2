@@ -30,6 +30,10 @@ function AccountForm({ user }: { user: User }) {
           <dd>{user.email}</dd>
         </div>
         <div>
+          <dt className="text-ink-soft">Replies to your campaigns</dt>
+          <dd>Go to this email address, so recipients can see it</dd>
+        </div>
+        <div>
           <dt className="text-ink-soft">Member since</dt>
           <dd>{formatDate(user.createdAt)}</dd>
         </div>

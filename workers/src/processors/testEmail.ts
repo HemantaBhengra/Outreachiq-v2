@@ -34,6 +34,7 @@ export async function sendTestEmail(
   try {
     await provider.send({
       to: user.email,
+      replyTo: user.email,
       subject: `[Test] ${personalize(campaign.subject, user)}`,
       // A real link here would unsubscribe the author from their own emails.
       text: `${personalize(campaign.body, user)}\n\n--\nThis is a test. Each recipient gets their own unsubscribe link here.\n`,

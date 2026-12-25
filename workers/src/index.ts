@@ -53,6 +53,7 @@ try {
     unsubscribeSecret: config.UNSUBSCRIBE_SECRET,
     publicApiUrl: config.PUBLIC_API_URL,
     publicWebUrl: config.PUBLIC_WEB_URL,
+    logSecrets: config.NODE_ENV === "development" && config.EMAIL_PROVIDER === "simulated",
   });
   queue
     .process(config.WORKER_CONCURRENCY, processEmail)

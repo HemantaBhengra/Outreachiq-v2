@@ -13,6 +13,7 @@
     "./queue": "./src/queue.ts",
     "./personalize": "./src/personalize.ts",
     "./dailyLimit": "./src/dailyLimit.ts",
+    "./emailVerification": "./src/emailVerification.ts",
     "./launch": "./src/launch.ts",
     "./passwordReset": "./src/passwordReset.ts",
     "./dispatch": "./src/dispatch.ts",

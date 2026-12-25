@@ -14,17 +14,17 @@ with the real SDK against a local fake server, not yet with a real account.
 
 ## Features
 
-- Accounts with registration, login, logout and private data per user
-- Recipients with search and CSV import, and draft campaigns that lock when they are launched
+- Accounts with registration, login, logout, email confirmation and private data per user
+- Recipients with groups, search and CSV import, and draft campaigns that lock when they are launched
 - Personal emails with `{{first_name}}`, `{{name}}` and `{{email}}`, and a test email to yourself
 - Background sending with Bull: retries, rate limit, crash recovery, dead-letter list
 - Unsubscribe links, one-click unsubscribe, and a suppression list
 - Resend support with signed webhooks for delivered, bounced and complained emails
 - Analytics counted from stored deliveries, without open or click tracking
-
 - Scheduled sending, a daily email limit per user, and password reset by email
+- Stopping a campaign while it is being sent, and replies that go to the author
 
-Not included: HTML emails, email verification, and stopping a campaign after its launch.
+Not included: HTML emails, reply tracking, and continuing a stopped campaign.
 
 ## Technology
 
@@ -101,6 +101,8 @@ erDiagram
   User ||--o{ Campaign : owns
   User ||--o{ Recipient : owns
   User ||--o{ Suppression : owns
+  User ||--o{ RecipientGroup : owns
+  RecipientGroup }o--o{ Recipient : contains
   Campaign ||--o{ CampaignRecipient : targets
   Recipient ||--o{ CampaignRecipient : "is added to"
   Campaign ||--o{ EmailDelivery : produces
@@ -128,8 +130,11 @@ Lists return `{ data, pagination }` and errors return
 - Login returns a signed JWT that lasts `JWT_TTL_MINUTES`. Clients send it as
   `Authorization: Bearer <token>`.
 - Logout stores the token's ID in Redis until the token would have expired.
-- A password reset link works once, for one hour, and signs out every device. With the
-  simulated provider nobody receives it.
+- A password reset link works once, for one hour, and signs out every device.
+- A new account can do everything except send. For that the user types in the 8-digit
+  code from an email, which works for one hour and allows five tries.
+- With the simulated provider nobody receives these emails. With `NODE_ENV=development`
+  the worker writes the code or link to its log as `development_secret`.
 - Registration and login each allow 10 requests per client every 15 minutes.
 - If Redis is down, these checks cannot run, so the API answers 503.
 
@@ -140,6 +145,8 @@ Lists return `{ data, pagination }` and errors return
 - Two users can have the same contact. One user cannot add the same email twice.
 - Whether a recipient is `SUPPRESSED` is worked out from the suppression list. A
   suppressed recipient cannot be added to a campaign.
+- Adding a group to a campaign copies the people who are in it now and leaves out those
+  who opted out. Later changes to the group do not change the campaign.
 - Only a `DRAFT` campaign can be edited or have its recipients changed. A campaign
   that is being sent cannot be deleted. Clients can never set the status.
 
@@ -166,6 +173,15 @@ flowchart LR
 - `ACCEPTED` means the provider took the email. It does not mean it was delivered.
 - A campaign is `COMPLETED` when no delivery is unfinished, or `FAILED` when every
   delivery failed.
+
+### Stopping and replies
+
+- Stopping a campaign cancels every waiting delivery in one transaction and gives those
+  emails back to the daily limit. An email that is being sent at that moment still goes
+  out, but it is not tried again if it fails.
+- A stopped campaign cannot be continued, and its failed emails cannot be retried.
+- Campaign emails have the author's confirmed address as `Reply-To`. The sender address
+  stays `EMAIL_FROM`.
 
 ### Scheduling and the daily limit
 

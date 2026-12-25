@@ -15,7 +15,7 @@ describe("registration", () => {
     const { response, id } = await api.register("  Ann@Example.COM ");
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
-      user: { id, name: "Ann", email: "ann@example.com", createdAt: expect.any(String) },
+      user: { id, name: "Ann", email: "ann@example.com", emailVerifiedAt: null, createdAt: expect.any(String) },
       token: expect.any(String),
     });
     const stored = await api.prisma.user.findUniqueOrThrow({ where: { id } });

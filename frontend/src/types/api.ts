@@ -2,6 +2,8 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  /** Null until the user has confirmed the address. Nothing can be sent before that. */
+  emailVerifiedAt: string | null;
   createdAt: string;
 }
 
@@ -20,8 +22,15 @@ export interface Recipient {
   name: string;
   email: string;
   status: "SUBSCRIBED" | "SUPPRESSED";
+  groups: { id: string; name: string }[];
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  recipientCount: number;
 }
 
 export interface DeliveryStats {
@@ -35,9 +44,10 @@ export interface DeliveryStats {
   failed: number;
   suppressed: number;
   unknown: number;
+  cancelled: number;
 }
 
-export type CampaignStatus = "DRAFT" | "SCHEDULED" | "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED";
+export type CampaignStatus = "DRAFT" | "SCHEDULED" | "QUEUED" | "PROCESSING" | "COMPLETED" | "FAILED" | "STOPPED";
 
 export interface CampaignSummary {
   id: string;

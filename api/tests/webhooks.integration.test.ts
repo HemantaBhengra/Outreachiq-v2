@@ -123,7 +123,7 @@ it("counts deliveries for one campaign and for the user, without other users' da
   const { ann, campaignId } = await delivery("DELIVERED");
   const bob = await signIn("bob@example.com");
   const stats = {
-    total: 1, pending: 0, queued: 0, processing: 0, accepted: 0, delivered: 1, bounced: 0, failed: 0, suppressed: 0, unknown: 0,
+    total: 1, pending: 0, queued: 0, processing: 0, accepted: 0, delivered: 1, bounced: 0, failed: 0, suppressed: 0, unknown: 0, cancelled: 0,
   };
   const today = { used: 0, limit: 100_000 };
   expect((await ann.get(`/campaigns/${campaignId}/analytics`)).body).toEqual(stats);

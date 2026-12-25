@@ -29,6 +29,7 @@ it("sends through the Resend SDK, applies the webhook, and stops after an unsubs
     expect(fake.requests[1]).toEqual(fake.requests[0]); // Same key and same content.
 
     const { body, key } = fake.requests[0]!;
+    expect(body.reply_to).toBe("ann@example.com");
     const target = { deliveryId: key, userId: ann.id, email: "bo@example.com", messageId: "email-1" };
     expect((await postEvent(app, "email.delivered", target)).status).toBe(204);
     expect(await stats(first)).toMatchObject({ accepted: 0, delivered: 1 });

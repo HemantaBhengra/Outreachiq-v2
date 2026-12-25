@@ -41,13 +41,14 @@ export const createDeadLetterRepository = (prisma: PrismaClient) => ({
   },
 
   /** Counts as one more email. Makes the delivery PENDING with all its attempts, and reopens its campaign. */
-  retry: (userId: string, id: string, dailyLimit: number): Promise<{ campaignId: string } | "not_found" | "not_failed"> =>
+  retry: (userId: string, id: string, dailyLimit: number): Promise<{ campaignId: string } | "not_found" | "not_failed" | "stopped"> =>
     prisma.$transaction(async (tx) => {
       const delivery = await tx.emailDelivery.findFirst({
         where: { id, campaign: { userId } },
-        select: { campaignId: true },
+        select: { campaignId: true, campaign: { select: { status: true } } },
       });
       if (!delivery) return "not_found";
+      if (delivery.campaign.status === "STOPPED") return "stopped";
 
       // Of several simultaneous retries, only one still finds a dead letter.
       const { count } = await tx.emailDelivery.updateMany({
@@ -61,6 +62,6 @@ export const createDeadLetterRepository = (prisma: PrismaClient) => ({
         where: { id: delivery.campaignId, status: { in: ["COMPLETED", "FAILED"] } },
         data: { status: "PROCESSING", completedAt: null },
       });
-      return delivery;
+      return { campaignId: delivery.campaignId };
     }),
 });

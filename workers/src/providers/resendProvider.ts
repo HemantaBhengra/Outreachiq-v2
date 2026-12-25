@@ -15,11 +15,12 @@ export function createResendProvider({ apiKey, from }: ResendProviderOptions): E
   return {
     name: "resend",
     idempotencyWindowMs: 24 * 60 * 60 * 1_000,
-    async send({ to, subject, text, headers, tags, idempotencyKey, signal }) {
+    async send({ to, replyTo, subject, text, headers, tags, idempotencyKey, signal }) {
       const { data, error } = await resend.emails.send(
         {
           from,
           to,
+          replyTo,
           subject,
           text,
           headers,

@@ -13,6 +13,7 @@ const emptyStats = {
   failed: 0,
   suppressed: 0,
   unknown: 0,
+  cancelled: 0,
 };
 export type DeliveryStats = typeof emptyStats;
 

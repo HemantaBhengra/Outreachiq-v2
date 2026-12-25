@@ -20,7 +20,7 @@ export const campaignUpdateSchema = campaignSchema
 
 export const campaignListSchema = z.object({
   ...pageFields,
-  status: z.enum(["DRAFT", "SCHEDULED", "QUEUED", "PROCESSING", "COMPLETED", "FAILED"]).optional(),
+  status: z.enum(["DRAFT", "SCHEDULED", "QUEUED", "PROCESSING", "COMPLETED", "FAILED", "STOPPED"]).optional(),
 });
 
 const YEAR_MS = 365 * 24 * 60 * 60 * 1_000;
@@ -37,6 +37,8 @@ const uniqueIds = (max: number) =>
   z.array(idField).min(1).max(max).transform((ids) => [...new Set(ids)]);
 
 export const addRecipientsSchema = z.strictObject({ recipientIds: uniqueIds(1_000) });
+
+export const addGroupSchema = z.strictObject({ groupId: idField });
 
 /** ?recipientId=a&recipientId=b arrives as an array, a single value as a string. */
 export const removeRecipientsSchema = z.object({

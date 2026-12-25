@@ -20,7 +20,7 @@ export const createRecipientController = (recipients: RecipientService) => {
 
   const importMany: RequestHandler = async (req, res) => {
     const input = parseInput(recipientImportSchema, req.body);
-    res.json(await recipients.importMany(getAuth(req).userId, input.recipients));
+    res.json(await recipients.importMany(getAuth(req).userId, input.recipients, input.groupId));
   };
 
   const get: RequestHandler = async (req, res) => {

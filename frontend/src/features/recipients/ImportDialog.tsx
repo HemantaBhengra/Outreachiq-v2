@@ -7,6 +7,7 @@ import { useApiMutation } from "../../hooks/useApiMutation";
 import { recipientsApi } from "../../services/recipients";
 import { type CsvRecipients, decodeText, readRecipients } from "../../utils/csv";
 import { formatNumber, plural } from "../../utils/format";
+import { GroupChoice, useGroupChoice } from "../groups/GroupChoice";
 
 const MAX_BYTES = 5_000_000;
 const MAX_ROWS = 10_000;
@@ -16,7 +17,10 @@ const SHOWN_PROBLEMS = 5;
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<CsvRecipients | null>(null);
   const [fileError, setFileError] = useState<string>();
-  const save = useApiMutation(recipientsApi.importMany);
+  const group = useGroupChoice();
+  const save = useApiMutation(async (recipients: CsvRecipients["recipients"]) =>
+    recipientsApi.importMany(recipients, await group.resolve())
+  );
 
   const choose = async (chosen: File | undefined) => {
     setFile(null);
@@ -39,6 +43,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         <Notice>
           {plural(added, "recipient")} added.
           {skipped > 0 && ` ${formatNumber(skipped)} already in your list, left unchanged.`}
+          {group.id && " Everyone in the file is in the group."}
         </Notice>
         <div className="flex justify-end">
           <Button onClick={onClose}>Done</Button>
@@ -82,13 +87,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           )}
         </div>
       )}
+      <GroupChoice choice={group} label="Add everyone to a group" empty="No group" disabled={save.isPending} />
       {save.error && <ErrorAlert error={save.error} />}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
         <Button
-          disabled={!file || file.recipients.length === 0}
+          disabled={!file || file.recipients.length === 0 || (group.id !== "" && !group.ready)}
           busy={save.isPending}
           onClick={() => file && save.mutate(file.recipients)}
         >

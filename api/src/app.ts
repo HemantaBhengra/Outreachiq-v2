@@ -1,5 +1,6 @@
 import { dispatchPending } from "@outreachiq/shared/dispatch";
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import { createEmailCodes } from "@outreachiq/shared/emailVerification";
 import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
 import { type EmailQueue, urgentJobOptions } from "@outreachiq/shared/queue";
@@ -11,10 +12,12 @@ import helmet from "helmet";
 import type { ApiConfig } from "./config/env";
 import { authenticate } from "./middleware/authenticate";
 import { errorHandler, notFound } from "./middleware/errorHandler";
+import { requireVerifiedEmail } from "./middleware/requireVerifiedEmail";
 import { requestLogger } from "./middleware/requestLogger";
 import { createCampaignRepository } from "./repositories/campaign.repository";
 import { createDeadLetterRepository } from "./repositories/deadLetter.repository";
 import { createDeliveryEventRepository } from "./repositories/deliveryEvent.repository";
+import { createGroupRepository } from "./repositories/group.repository";
 import { createRecipientRepository } from "./repositories/recipient.repository";
 import { createSuppressionRepository } from "./repositories/suppression.repository";
 import { createUserRepository } from "./repositories/user.repository";
@@ -22,6 +25,7 @@ import { analyticsRoutes } from "./routes/analytics.routes";
 import { authRoutes } from "./routes/auth.routes";
 import { campaignRoutes } from "./routes/campaign.routes";
 import { deadLetterRoutes } from "./routes/deadLetter.routes";
+import { groupRoutes } from "./routes/group.routes";
 import { healthRoutes } from "./routes/health.routes";
 import { recipientRoutes } from "./routes/recipient.routes";
 import { unsubscribeRoutes } from "./routes/unsubscribe.routes";
@@ -29,6 +33,7 @@ import { webhookRoutes } from "./routes/webhook.routes";
 import { createAuthService } from "./services/auth.service";
 import { createCampaignService } from "./services/campaign.service";
 import { createDeadLetterService } from "./services/deadLetter.service";
+import { createGroupService } from "./services/group.service";
 import { createRecipientService } from "./services/recipient.service";
 import { createTokenService } from "./services/token.service";
 import { createWebhookService } from "./services/webhook.service";
@@ -80,11 +85,15 @@ export function createApp({ config, logger, prisma, redis, queue }: AppOptions):
     users,
     tokens,
     resets: createPasswordResets(redis),
+    codes: createEmailCodes(redis),
     queueReset: (passwordResetUserId) => queue.add({ passwordResetUserId }, urgentJobOptions()),
+    queueVerification: (verifyEmailUserId) => queue.add({ verifyEmailUserId }, urgentJobOptions()),
     logger,
   });
   app.use("/api/auth", authRoutes({ auth, tokens, redis }));
   app.use("/api/recipients", authenticate(tokens), recipientRoutes(createRecipientService(recipients)));
+  app.use("/api/groups", authenticate(tokens), groupRoutes(createGroupService(createGroupRepository(prisma))));
+  const verified = requireVerifiedEmail(users);
   // The deliveries are already saved, so a response does not wait for Redis. If
   // this fails, the worker's sweep queues them later.
   const dispatch = (campaignId: string) => {
@@ -103,9 +112,9 @@ export function createApp({ config, logger, prisma, redis, queue }: AppOptions):
     dispatch,
     queueTest: (testCampaignId, userId) => queue.add({ testCampaignId, userId }, urgentJobOptions()),
   });
-  app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService, redis));
+  app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService, { redis, verified }));
   const deadLetterService = createDeadLetterService(createDeadLetterRepository(prisma), dailyLimit, dispatch);
-  app.use("/api/dead-letters", authenticate(tokens), deadLetterRoutes(deadLetterService));
+  app.use("/api/dead-letters", authenticate(tokens), deadLetterRoutes(deadLetterService, verified));
 
   app.use("/api/analytics", authenticate(tokens), analyticsRoutes(prisma, config.DAILY_EMAIL_LIMIT));
 

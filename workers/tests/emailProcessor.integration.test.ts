@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { useTestServices } from "../../tests/testDatabase";
+import { createEmailCodes } from "@outreachiq/shared/emailVerification";
 import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import { createEmailProcessor, RetryLaterError } from "../src/processors/emailProcessor";
 import { type EmailMessage, EmailRejectedError } from "../src/providers/emailProvider";
@@ -203,6 +204,45 @@ describe("test emails", () => {
     expect(await process(job)).toEqual({ outcome: "failed" });
     await prisma.campaign.delete({ where: { id } });
     expect(await process(job)).toEqual({ outcome: "skipped" });
+  });
+});
+
+describe("stopping and replies", () => {
+  it("sends nothing more for a stopped campaign, also when a retry was waiting", async () => {
+    const { send, process } = setup();
+    const { jobs, delivery, campaign } = await launched(1);
+    send.mockImplementationOnce(async () => {
+      await prisma.campaign.updateMany({ data: { status: "STOPPED" } });
+      throw new Error("busy");
+    });
+    await expect(process(jobs[0]!)).rejects.toThrow(RetryLaterError);
+    expect(await process(jobs[0]!)).toEqual({ outcome: "cancelled" });
+    expect(send).toHaveBeenCalledOnce();
+    expect((await delivery()).status).toBe("CANCELLED");
+    expect((await campaign()).status).toBe("STOPPED");
+  });
+
+  it("sends answers to the author only if that address was confirmed", async () => {
+    const { send, process } = setup();
+    const { jobs } = await launched(2);
+    await process(jobs[0]!);
+    await prisma.user.updateMany({ data: { emailVerifiedAt: new Date() } });
+    await process(jobs[1]!);
+    expect(send.mock.calls.map(([message]) => message.replyTo)).toEqual([undefined, "ann@example.com"]);
+  });
+});
+
+describe("confirmation emails", () => {
+  it("sends a code that works, without logging it", async () => {
+    const { send, process } = setup();
+    const { id } = await prisma.user.create({ data: { name: "http://evil.example", email: "ann@example.com", passwordHash: "x" } });
+    expect(await process({ id: "1", data: { verifyEmailUserId: id } })).toEqual({ outcome: "accepted" });
+    const { to, text } = send.mock.calls[0]![0];
+    expect(to).toBe("ann@example.com");
+    expect(text).not.toContain("evil");
+    const code = /^\d{8}$/m.exec(text)![0];
+    expect(lines.join("\n")).not.toContain(code);
+    expect(await createEmailCodes(redis).redeem(id, code)).toBe(true);
   });
 });
 

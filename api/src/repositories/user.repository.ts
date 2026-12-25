@@ -2,12 +2,13 @@ import type { PrismaClient } from "@outreachiq/shared/prisma";
 import { isDuplicate, isNotFound } from "../utils/prismaErrors";
 
 /** Everything except the password hash, so it cannot leak by accident. */
-const publicFields = { id: true, name: true, email: true, createdAt: true } as const;
+const publicFields = { id: true, name: true, email: true, emailVerifiedAt: true, createdAt: true } as const;
 
 export interface PublicUser {
   id: string;
   name: string;
   email: string;
+  emailVerifiedAt: Date | null;
   createdAt: Date;
 }
 
@@ -30,9 +31,18 @@ export const createUserRepository = (prisma: PrismaClient) => ({
   findByEmail: (email: string): Promise<PublicUser | null> =>
     prisma.user.findUnique({ where: { email }, select: publicFields }),
 
-  /** False if the account no longer exists. */
+  async setEmailVerified(id: string): Promise<PublicUser | null> {
+    try {
+      return await prisma.user.update({ where: { id }, data: { emailVerifiedAt: new Date() }, select: publicFields });
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  },
+
+  /** The reset link came by email, so using it also proves the address. False if the account no longer exists. */
   async updatePassword(id: string, passwordHash: string): Promise<boolean> {
-    const { count } = await prisma.user.updateMany({ where: { id }, data: { passwordHash } });
+    const { count } = await prisma.user.updateMany({ where: { id }, data: { passwordHash, emailVerifiedAt: new Date() } });
     return count === 1;
   },
 

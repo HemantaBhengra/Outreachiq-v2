@@ -20,6 +20,9 @@ export const campaignsApi = {
     (await http.post<Campaign>(`/campaigns/${id}/schedule`, { sendAt })).data,
   unschedule: async (id: string) => (await http.delete<Campaign>(`/campaigns/${id}/schedule`)).data,
   launch: async (id: string) => (await http.post<LaunchResult>(`/campaigns/${id}/launch`)).data,
+  stop: async (id: string) => (await http.post<{ cancelled: number }>(`/campaigns/${id}/stop`)).data,
+  addGroup: async (id: string, groupId: string) =>
+    (await http.post<{ added: number; optedOut: number }>(`/campaigns/${id}/groups`, { groupId })).data,
   listRecipients: async (id: string, page: number) =>
     (await http.get<Page<Recipient>>(`/campaigns/${id}/recipients`, { params: { page } })).data,
   addRecipients: async (id: string, recipientIds: string[]) =>

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createEmailCodes } from "@outreachiq/shared/emailVerification";
 import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import { type Browser, chromium, type Page } from "playwright-core";
@@ -74,10 +75,21 @@ it("runs the complete workflow", async () => {
   await page.getByLabel("Password").fill("correct horse battery");
   await button(page, "Create account").click();
   await button(page, "Sign out").click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await page.getByLabel("Email").fill("ann@example.com");
   await page.getByLabel("Password").fill("correct horse battery");
   await button(page, "Sign in").click();
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+
+  // Confirm the address. The code is made here, because emails are simulated.
+  const { id: userId } = await prisma.user.findFirstOrThrow();
+  const code = await createEmailCodes(redis).issue(userId);
+  await page.getByLabel("Code").fill("12345678" === code ? "12345679" : "12345678");
+  await button(page, "Confirm email").click();
+  await page.getByText("This code is wrong or has expired").waitFor();
+  await page.getByLabel("Code").fill(code);
+  await button(page, "Confirm email").click();
+  await page.getByText("Email confirmed.").waitFor();
 
   // Add recipients. "+down" always gets a temporary error.
   await menu(page, "Recipients");
@@ -94,12 +106,33 @@ it("runs the complete workflow", async () => {
   const buffer = Buffer.from("First name,Last name,Email\nDi,Fox,di@example.com\nBo,,bo@example.com\nEd,,wrong\n");
   await page.getByLabel("CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer });
   await page.getByText("Row 4: The email address is missing or not valid").waitFor();
+  await page.getByLabel("Add everyone to a group").selectOption({ label: "New group…" });
+  await page.getByLabel("Name of the new group").fill("Imported");
   await confirm(page, "Import 2 recipients");
   await page.getByText("1 recipient added. 1 already in your list, left unchanged.").waitFor();
   await confirm(page, "Done");
   await button(page, "Remove di@example.com").click();
   await confirm(page, "Remove");
   await cell(page, "di@example.com").waitFor({ state: "detached" });
+
+  // Groups: rename one, take someone out of it, and put someone in.
+  await button(page, "Groups").click();
+  await button(page, "Rename Imported").click();
+  await page.getByLabel("Group name").fill("Customers");
+  await button(page, "Rename").click();
+  await page.getByRole("dialog").getByText("Customers").waitFor();
+  await button(page, "Close").click();
+  await page.getByLabel("Group", { exact: true }).selectOption({ label: "Customers (1)" });
+  await cell(page, "cy+down@example.com").waitFor({ state: "detached" });
+  await page.getByLabel("Select bo@example.com").check();
+  await button(page, "Take out of “Customers”").click();
+  await page.getByText("Nobody is in this group").waitFor();
+  await page.getByLabel("Group", { exact: true }).selectOption({ label: "Everyone" });
+  await page.getByLabel("Select everyone on this page").check();
+  await button(page, "Add to a group").click();
+  await page.getByRole("dialog").getByLabel("Group", { exact: true }).selectOption({ label: "Customers" });
+  await confirm(page, "Add to group");
+  await cell(page, "Customers").first().waitFor();
 
   // A placeholder goes in at the cursor, and the preview fills it in.
   await draftCampaign(page, "Personal campaign");
@@ -123,6 +156,20 @@ it("runs the complete workflow", async () => {
   await page.getByText("Goes out 1 Jan").or(page.getByText("Goes out Jan 1")).waitFor();
   await button(page, "Cancel schedule").click();
   await button(page, "Launch").waitFor();
+  await queue.empty();
+
+  // Launch to a whole group, then stop it. No worker is running, so nothing was sent.
+  await draftCampaign(page, "Stopped campaign");
+  await page.getByLabel("Add a whole group").selectOption({ label: "Customers (2)" });
+  await button(page, "Add group").click();
+  await page.getByText("2 recipients added.").waitFor();
+  await button(page, "Launch").click();
+  await page.getByText("Replies go to ann@example.com.").waitFor();
+  await confirm(page, "Launch");
+  await button(page, "Stop sending").click();
+  await confirm(page, "Stop sending");
+  await page.getByText("Stopped. 2 emails were not sent.").waitFor();
+  await prisma.campaign.deleteMany({ where: { name: "Stopped campaign" } });
   await queue.empty();
 
   // Create and launch a campaign. No worker is running yet, so the jobs wait.
@@ -152,7 +199,6 @@ it("runs the complete workflow", async () => {
   await expect.poll(statuses).toEqual([["ACCEPTED", 1], ["FAILED", 3]]);
 
   // The recipient unsubscribes in their own browser, with the link from the email.
-  const { id: userId } = await prisma.user.findFirstOrThrow();
   const token = createUnsubscribeTokens(process.env.UNSUBSCRIBE_SECRET!).create({ userId, email: "bo@example.com" });
   const recipientPage = await browser.newPage();
   await recipientPage.goto(`${API_URL}/api/unsubscribe?token=${token}`);

@@ -87,6 +87,22 @@ export function createCampaignService({
       if (result === "not_draft") await refuseNotDraft(userId, id);
     },
 
+    /** Adds everyone in the group who has not opted out. */
+    async addGroup(userId: string, id: string, groupId: string) {
+      const result = await campaigns.addGroup(userId, id, groupId);
+      if (result === "not_draft") return refuseNotDraft(userId, id);
+      if (result === "group_not_found") throw notFoundError("Group");
+      return result;
+    },
+
+    /** Cancels what is still waiting. Emails that are being sent right now cannot be called back. */
+    async stop(userId: string, id: string) {
+      const cancelled = await campaigns.stop(userId, id);
+      if (cancelled === null) return refuse(userId, id, "CAMPAIGN_NOT_ACTIVE", "This campaign is not being sent");
+      logger.info("campaign_stopped", { campaignId: id, cancelled });
+      return { cancelled };
+    },
+
     /** Goes only to the author's own address, so it cannot be used to email others. */
     async sendTest(userId: string, id: string) {
       const campaign = await get(userId, id);

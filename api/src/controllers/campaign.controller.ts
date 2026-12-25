@@ -2,6 +2,7 @@ import type { RequestHandler } from "express";
 import { getAuth } from "../middleware/authenticate";
 import type { CampaignService } from "../services/campaign.service";
 import {
+  addGroupSchema,
   addRecipientsSchema,
   campaignListSchema,
   campaignSchema,
@@ -70,6 +71,15 @@ export const createCampaignController = (campaigns: CampaignService) => {
     res.status(202).json(await campaigns.launch(getAuth(req).userId, parseId(req.params, "Campaign")));
   };
 
+  const stop: RequestHandler = async (req, res) => {
+    res.json(await campaigns.stop(getAuth(req).userId, parseId(req.params, "Campaign")));
+  };
+
+  const addGroup: RequestHandler = async (req, res) => {
+    const id = parseId(req.params, "Campaign");
+    res.json(await campaigns.addGroup(getAuth(req).userId, id, parseInput(addGroupSchema, req.body).groupId));
+  };
+
   const analytics: RequestHandler = async (req, res) => {
     const { deliveries } = await campaigns.get(getAuth(req).userId, parseId(req.params, "Campaign"));
     res.json(deliveries);
@@ -88,6 +98,8 @@ export const createCampaignController = (campaigns: CampaignService) => {
     schedule,
     unschedule,
     launch,
+    stop,
+    addGroup,
     analytics,
   };
 };

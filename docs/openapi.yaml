@@ -176,6 +176,41 @@ paths:
       responses:
         "204": { description: Token revoked }
         "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/auth/verification:
+    post:
+      tags: [Auth]
+      operationId: sendVerification
+      summary: Email a new confirmation code
+      description: |
+        Registration already sends one. A new code replaces the old one. Limited
+        to 3 per user every hour.
+      responses:
+        "202": { description: Accepted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/auth/verification/confirm:
+    post:
+      tags: [Auth]
+      operationId: confirmEmail
+      summary: Confirm the email address with the code
+      description: A code works once, for one hour, and allows five tries.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties: { code: { type: string, description: Eight digits. Spaces are ignored. } }
+      responses:
+        "200":
+          description: The user, now confirmed
+          content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+        "400":
+          description: "`INVALID_CODE` or `VALIDATION_ERROR`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /api/auth/me:
     get:
       tags: [Auth]
@@ -221,6 +256,10 @@ paths:
           in: query
           description: Matches part of the name or email.
           schema: { type: string, maxLength: 200 }
+        - name: groupId
+          in: query
+          description: Only people in this group.
+          schema: { type: string }
       responses:
         "200":
           description: One page of recipients
@@ -270,6 +309,7 @@ paths:
               properties:
                 recipients:
                   { type: array, minItems: 1, maxItems: 1000, items: { $ref: "#/components/schemas/RecipientInput" } }
+                groupId: { type: string, description: "Everyone in the list joins this group, also those you already have" }
       responses:
         "200":
           description: Number of recipients added and skipped
@@ -323,6 +363,95 @@ paths:
       x-milestone: 3
       responses:
         "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/groups:
+    get:
+      tags: [Groups]
+      operationId: listGroups
+      summary: All groups, by name
+      responses:
+        "200":
+          description: Groups
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties: { data: { type: array, items: { $ref: "#/components/schemas/Group" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Groups]
+      operationId: createGroup
+      summary: Create a group
+      requestBody: { $ref: "#/components/requestBodies/GroupName" }
+      responses:
+        "201":
+          description: Group created
+          content: { application/json: { schema: { $ref: "#/components/schemas/Group" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: "`GROUP_EXISTS`, or `TOO_MANY_GROUPS` after 100"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/groups/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      tags: [Groups]
+      operationId: renameGroup
+      summary: Rename a group
+      requestBody: { $ref: "#/components/requestBodies/GroupName" }
+      responses:
+        "200":
+          description: Renamed group
+          content: { application/json: { schema: { $ref: "#/components/schemas/Group" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`GROUP_EXISTS`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      tags: [Groups]
+      operationId: deleteGroup
+      summary: Delete a group
+      description: The recipients stay.
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/groups/{id}/recipients:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Groups]
+      operationId: addGroupRecipients
+      summary: Add recipients to a group
+      requestBody: { $ref: "#/components/requestBodies/RecipientIds" }
+      responses:
+        "200":
+          description: Number of recipients who were not in the group yet
+          content:
+            application/json:
+              schema: { type: object, required: [added], properties: { added: { type: integer, minimum: 0 } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    delete:
+      tags: [Groups]
+      operationId: removeGroupRecipients
+      summary: Take recipients out of a group
+      parameters:
+        - name: recipientId
+          in: query
+          required: true
+          description: Repeat the parameter to take out several recipients.
+          schema: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+      responses:
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
 
@@ -490,6 +619,7 @@ paths:
                 required: [email]
                 properties: { email: { $ref: "#/components/schemas/Email" } }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotVerified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: "`CAMPAIGN_NOT_DRAFT`, `DAILY_LIMIT`, or `RECIPIENT_SUPPRESSED` if you opted out of your own emails"
@@ -524,6 +654,7 @@ paths:
           content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
         "400": { $ref: "#/components/responses/ValidationError" }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotVerified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: "`CAMPAIGN_NOT_DRAFT`, `NO_ELIGIBLE_RECIPIENTS` or `DAILY_LIMIT`"
@@ -566,10 +697,61 @@ paths:
                   deliveries: { type: integer, minimum: 1 }
                   suppressed: { type: integer, minimum: 0, description: Recipients left out }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotVerified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: "`CAMPAIGN_NOT_DRAFT`, `NO_ELIGIBLE_RECIPIENTS` or `DAILY_LIMIT`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/campaigns/{id}/stop:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Campaigns]
+      operationId: stopCampaign
+      summary: Cancel every email that is still waiting
+      description: |
+        Emails that are being sent at this moment still go out. A stopped
+        campaign cannot be continued.
+      responses:
+        "200":
+          description: Number of emails cancelled
+          content:
+            application/json:
+              schema: { type: object, required: [cancelled], properties: { cancelled: { type: integer, minimum: 0 } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_ACTIVE`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/campaigns/{id}/groups:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Campaigns]
+      operationId: addCampaignGroup
+      summary: Add everyone in a group to a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [groupId]
+              properties: { groupId: { type: string } }
+      responses:
+        "200":
+          description: People added, and people left out because they opted out
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, optedOut]
+                properties: { added: { type: integer, minimum: 0 }, optedOut: { type: integer, minimum: 0 } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotDraft" }
   /api/campaigns/{id}/analytics:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -620,9 +802,10 @@ paths:
       responses:
         "202": { description: Accepted with a fresh set of attempts. A finished campaign is open again until it is sent. }
         "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/NotVerified" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
-          description: "`DELIVERY_NOT_FAILED`"
+          description: "`DELIVERY_NOT_FAILED`, `CAMPAIGN_STOPPED` or `DAILY_LIMIT`"
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
 
   /api/analytics/overview:
@@ -712,6 +895,15 @@ components:
     Page: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
     PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
   requestBodies:
+    GroupName:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [name]
+            properties: { name: { type: string, minLength: 1, maxLength: 100 } }
     RecipientIds:
       required: true
       content:
@@ -722,6 +914,9 @@ components:
             properties:
               recipientIds: { type: array, minItems: 1, maxItems: 1000, items: { type: string } }
   responses:
+    NotVerified:
+      description: "`EMAIL_NOT_VERIFIED`. The user has not confirmed their address."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
     ValidationError:
       description: "`VALIDATION_ERROR` with the invalid fields in `details`, or `INVALID_JSON`"
       content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
@@ -773,11 +968,12 @@ components:
             redis: { enum: [ok, error] }
     User:
       type: object
-      required: [id, name, email, createdAt]
+      required: [id, name, email, emailVerifiedAt, createdAt]
       properties:
         id: { type: string }
         name: { type: string }
         email: { $ref: "#/components/schemas/Email" }
+        emailVerifiedAt: { type: [string, "null"], format: date-time, description: Nothing can be sent while this is null }
         createdAt: { type: string, format: date-time }
     Session:
       type: object
@@ -801,7 +997,7 @@ components:
         email: { $ref: "#/components/schemas/Email" }
     Recipient:
       type: object
-      required: [id, name, email, status, createdAt, updatedAt]
+      required: [id, name, email, status, groups, createdAt, updatedAt]
       properties:
         id: { type: string }
         name: { type: string }
@@ -809,10 +1005,20 @@ components:
         status:
           enum: [SUBSCRIBED, SUPPRESSED]
           description: Worked out from the suppression list, so the two cannot disagree.
+        groups:
+          type: array
+          items: { type: object, required: [id, name], properties: { id: { type: string }, name: { type: string } } }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
+    Group:
+      type: object
+      required: [id, name, recipientCount]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        recipientCount: { type: integer }
     CampaignStatus:
-      enum: [DRAFT, SCHEDULED, QUEUED, PROCESSING, COMPLETED, FAILED]
+      enum: [DRAFT, SCHEDULED, QUEUED, PROCESSING, COMPLETED, FAILED, STOPPED]
     CampaignInput:
       type: object
       description: |
@@ -860,7 +1066,7 @@ components:
         Number of deliveries in each state. `accepted` means the provider took
         the email. `delivered` needs a provider event that confirms it.
         `unknown` means a crash hid whether the provider took it.
-      required: [total, pending, queued, processing, accepted, delivered, bounced, failed, suppressed, unknown]
+      required: [total, pending, queued, processing, accepted, delivered, bounced, failed, suppressed, unknown, cancelled]
       properties:
         total: { type: integer }
         pending: { type: integer }
@@ -872,6 +1078,7 @@ components:
         failed: { type: integer }
         suppressed: { type: integer }
         unknown: { type: integer }
+        cancelled: { type: integer, description: Not sent because the campaign was stopped }
     DeadLetter:
       type: object
       required: [id, campaignId, campaignName, recipientEmail, status, attemptCount, lastError, failedAt]

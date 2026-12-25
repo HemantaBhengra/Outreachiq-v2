@@ -14,6 +14,7 @@ enum CampaignStatus {
   PROCESSING
   COMPLETED
   FAILED
+  STOPPED /// The user stopped it before every email was sent
 }
 
 enum DeliveryStatus {
@@ -26,6 +27,7 @@ enum DeliveryStatus {
   FAILED /// Permanent error, or every attempt used
   SUPPRESSED /// Not sent: the recipient opted out or was removed
   UNKNOWN /// A crash hid whether the provider took it
+  CANCELLED /// Not sent: the user stopped the campaign
 }
 
 enum SuppressionReason {
@@ -35,16 +37,18 @@ enum SuppressionReason {
 }
 
 model User {
-  id           String        @id @default(cuid())
-  name         String
-  email        String        @unique /// Always stored in lowercase
-  passwordHash String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  campaigns    Campaign[]
-  recipients   Recipient[]
-  suppressions Suppression[]
-  usage        EmailUsage[]
+  id              String           @id @default(cuid())
+  name            String
+  email           String           @unique /// Always stored in lowercase
+  passwordHash    String
+  emailVerifiedAt DateTime? /// Null until the user proves the address is theirs
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  campaigns       Campaign[]
+  recipients      Recipient[]
+  suppressions    Suppression[]
+  usage           EmailUsage[]
+  groups          RecipientGroup[]
 }
 
 model Campaign {
@@ -69,19 +73,42 @@ model Campaign {
 }
 
 model Recipient {
-  id         String              @id @default(cuid())
+  id         String                 @id @default(cuid())
   userId     String
-  user       User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user       User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
   name       String
   email      String /// Always stored in lowercase
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
+  createdAt  DateTime               @default(now())
+  updatedAt  DateTime               @updatedAt
   campaigns  CampaignRecipient[]
   deliveries EmailDelivery[]
+  groups     RecipientGroupMember[]
 
   // Unique per user: two users may both have the same contact.
   @@unique([userId, email])
   @@index([userId, createdAt])
+}
+
+/// A user's own label for some recipients, such as "Customers".
+model RecipientGroup {
+  id        String                 @id @default(cuid())
+  userId    String
+  user      User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  createdAt DateTime               @default(now())
+  members   RecipientGroupMember[]
+
+  @@unique([userId, name])
+}
+
+model RecipientGroupMember {
+  groupId     String
+  group       RecipientGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  recipientId String
+  recipient   Recipient      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, recipientId])
+  @@index([recipientId])
 }
 
 /// Which recipients a campaign targets. What happened to each email is on

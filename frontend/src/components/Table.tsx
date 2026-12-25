@@ -20,7 +20,7 @@ export const Table = ({ label, columns, numeric = [], children }: TableProps) =>
               scope="col"
               className={`px-5 py-2.5 font-medium whitespace-nowrap ${numeric.includes(column) ? "text-right" : ""}`}
             >
-              {column === "Actions" ? <span className="sr-only">Actions</span> : column}
+              {column === "Actions" || column === "Select" ? <span className="sr-only">{column}</span> : column}
             </th>
           ))}
         </tr>

@@ -6,6 +6,8 @@ export const formatPercent = (value: number | null) =>
 export const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "–";
 
+export const formatDay = (value: string) => new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
+
 /** The value of a datetime-local input, in the user's time zone. */
 export const toLocalInput = (date: Date) =>
   new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);

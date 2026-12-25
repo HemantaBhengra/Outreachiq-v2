@@ -13,6 +13,7 @@ describe("recipients", () => {
       name: "Bo",
       email: "bo@example.com",
       status: "SUBSCRIBED",
+      groups: [],
       createdAt: expect.any(String),
       updatedAt: expect.any(String),
     });

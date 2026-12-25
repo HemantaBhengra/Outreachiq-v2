@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { NavLink, Outlet } from "react-router";
 import { Button } from "../components/Button";
 import { Loading } from "../components/Feedback";
+import { ConfirmEmail } from "../features/auth/ConfirmEmail";
 import { useLogout, useMe } from "../features/auth/useAuth";
 
 const links = [
@@ -46,6 +47,7 @@ export function AppLayout() {
         </div>
       </aside>
       <main id="main" className="mx-auto w-full max-w-6xl space-y-6 p-4 md:px-10 md:py-8">
+        {me.data && <ConfirmEmail user={me.data} />}
         <Suspense fallback={<Loading />}>
           <Outlet />
         </Suspense>

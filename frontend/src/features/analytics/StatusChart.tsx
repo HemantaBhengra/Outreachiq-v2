@@ -11,6 +11,7 @@ const rows: [label: string, key: keyof DeliveryStats][] = [
   ["Bounced", "bounced"],
   ["Failed", "failed"],
   ["Opted out", "suppressed"],
+  ["Stopped", "cancelled"],
   ["Unknown", "unknown"],
 ];
 
@@ -24,7 +25,7 @@ export function StatusChart({ stats }: { stats: DeliveryStats }) {
   }));
   return (
     <>
-      <div aria-hidden className="h-80">
+      <div aria-hidden className="h-88">
         <ResponsiveContainer>
           <BarChart layout="vertical" data={data} margin={{ left: 8, right: 16 }} accessibilityLayer={false}>
             <XAxis type="number" hide domain={[0, "dataMax"]} />

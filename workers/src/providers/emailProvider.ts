@@ -1,5 +1,7 @@
 export interface EmailMessage {
   to: string;
+  /** Where an answer goes. Without it, answers go to the sender address. */
+  replyTo?: string;
   subject: string;
   text: string;
   headers: Record<string, string>;

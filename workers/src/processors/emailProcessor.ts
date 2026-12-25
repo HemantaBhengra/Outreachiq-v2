@@ -1,13 +1,19 @@
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
 import { personalize } from "@outreachiq/shared/personalize";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
-import { emailJobSchema, MAX_ATTEMPTS, passwordResetJobSchema, testEmailJobSchema } from "@outreachiq/shared/queue";
+import {
+  emailJobSchema,
+  MAX_ATTEMPTS,
+  passwordResetJobSchema,
+  testEmailJobSchema,
+  verifyEmailJobSchema,
+} from "@outreachiq/shared/queue";
 import type { Redis } from "@outreachiq/shared/redis";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import { type EmailProvider, EmailRejectedError } from "../providers/emailProvider";
 import { completeFinishedCampaigns } from "../services/campaignCompletion";
 import { addUnsubscribe } from "../services/emailContent";
-import { sendPasswordReset } from "./passwordResetEmail";
+import { sendAccountEmail } from "./accountEmails";
 import { type DirectEmailResult, sendTestEmail } from "./testEmail";
 
 /** Shorter than the shutdown limit, so a stopping worker can finish its sends. */
@@ -23,12 +29,14 @@ interface ProcessorOptions {
   publicApiUrl: string;
   /** For password reset links. */
   publicWebUrl: string;
+  /** Development only. See sendAccountEmail. */
+  logSecrets?: boolean;
   sendTimeoutMs?: number;
 }
 
 export type EmailResult =
   | { outcome: "accepted"; messageId: string }
-  | { outcome: "failed" | "suppressed" }
+  | { outcome: "failed" | "suppressed" | "cancelled" }
   | { outcome: "skipped"; reason: "not_found" | "already_handled" };
 
 /** Thrown so that Bull runs the job again after a delay. */
@@ -45,6 +53,7 @@ export function createEmailProcessor({
   unsubscribeSecret,
   publicApiUrl,
   publicWebUrl,
+  logSecrets = false,
   sendTimeoutMs = SEND_TIMEOUT_MS,
 }: ProcessorOptions) {
   const unsubscribeTokens = createUnsubscribeTokens(unsubscribeSecret);
@@ -59,11 +68,16 @@ export function createEmailProcessor({
       return result;
     }
     const reset = passwordResetJobSchema.safeParse(job.data);
-    if (reset.success) {
+    const verify = verifyEmailJobSchema.safeParse(job.data);
+    if (reset.success || verify.success) {
       const log = logger.child({ jobId: job.id });
-      const signal = AbortSignal.timeout(sendTimeoutMs);
-      const result = await sendPasswordReset(reset.data, { prisma, redis, provider, log, publicWebUrl, signal });
-      log.info("password_reset_email_finished", { ...result });
+      const options = {
+        prisma, redis, provider, log, publicWebUrl, logSecrets, signal: AbortSignal.timeout(sendTimeoutMs),
+      };
+      const result = reset.success
+        ? await sendAccountEmail("reset", reset.data.passwordResetUserId, options)
+        : await sendAccountEmail("verify", verify.data!.verifyEmailUserId, options);
+      log.info(reset.success ? "password_reset_email_finished" : "verification_email_finished", { ...result });
       return result;
     }
 
@@ -86,12 +100,18 @@ export function createEmailProcessor({
     });
     const delivery = await prisma.emailDelivery.findUnique({
       where: { id },
-      include: { campaign: true, recipient: { select: { name: true } } },
+      include: { campaign: { include: { user: { select: { email: true, emailVerifiedAt: true } } } }, recipient: { select: { name: true } } },
     });
     if (!delivery) return { outcome: "skipped", reason: "not_found" };
     if (claim.count === 0) return { outcome: "skipped", reason: "already_handled" };
 
     const { campaign } = delivery;
+    // Stopping cancels every waiting delivery at once. This catches one that was
+    // being sent at that moment, failed, and was waiting for another attempt.
+    if (campaign.status === "STOPPED") {
+      await prisma.emailDelivery.update({ where: { id }, data: { status: "CANCELLED" } });
+      return { outcome: "cancelled" };
+    }
     await prisma.campaign.updateMany({
       where: { id: campaign.id, status: "QUEUED" },
       data: { status: "PROCESSING" },
@@ -117,6 +137,8 @@ export function createEmailProcessor({
     try {
       ({ messageId } = await provider.send({
         to: delivery.email,
+        // Only a confirmed address: otherwise answers could be aimed at a stranger.
+        replyTo: campaign.user.emailVerifiedAt ? campaign.user.email : undefined,
         subject: personalize(campaign.subject, person),
         ...addUnsubscribe(
           personalize(campaign.body, person),
@@ -153,7 +175,7 @@ export function createEmailProcessor({
     // it must not be recorded as FAILED. The sweep recovers it instead.
     // A webhook may already have saved a later state, which must not be undone.
     await prisma.emailDelivery.updateMany({
-      where: { id, status: { in: ["PENDING", "QUEUED", "PROCESSING", "UNKNOWN"] } },
+      where: { id, status: { in: ["PENDING", "QUEUED", "PROCESSING", "UNKNOWN", "CANCELLED"] } },
       data: {
         status: "ACCEPTED",
         sentAt: new Date(),

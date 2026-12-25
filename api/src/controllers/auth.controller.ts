@@ -7,6 +7,7 @@ import {
   profileSchema,
   registerSchema,
   resetPasswordSchema,
+  verifyEmailSchema,
 } from "../validators/auth.validator";
 import { parseInput } from "../validators/common";
 
@@ -42,5 +43,14 @@ export const createAuthController = (auth: AuthService) => {
     res.json(await auth.updateUser(getAuth(req).userId, parseInput(profileSchema, req.body)));
   };
 
-  return { register, login, forgotPassword, resetPassword, logout, me, updateMe };
+  const sendVerification: RequestHandler = async (req, res) => {
+    await auth.sendVerification(getAuth(req).userId);
+    res.status(202).end();
+  };
+
+  const verifyEmail: RequestHandler = async (req, res) => {
+    res.json(await auth.verifyEmail(getAuth(req).userId, parseInput(verifyEmailSchema, req.body).code));
+  };
+
+  return { register, login, forgotPassword, resetPassword, logout, me, updateMe, sendVerification, verifyEmail };
 };

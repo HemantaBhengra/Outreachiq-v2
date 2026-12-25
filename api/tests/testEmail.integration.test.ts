@@ -49,7 +49,8 @@ it("allows ten tests an hour for each user", async () => {
 it("answers 503 when the queue is down", async () => {
   const add = async () => Promise.reject(new Error("down"));
   const app = createApp({ ...api, queue: { add } as unknown as EmailQueue });
-  const { token } = await api.register();
+  const { id, token } = await api.register();
+  await prisma.user.update({ where: { id }, data: { emailVerifiedAt: new Date() } });
   const auth = { Authorization: `Bearer ${token}` };
   const campaign = { name: "n", subject: "s", body: "b" };
   const { body } = await request(app).post("/api/campaigns").set(auth).send(campaign);

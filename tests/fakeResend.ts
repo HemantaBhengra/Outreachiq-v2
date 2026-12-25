@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 export interface FakeRequest {
   key: string;
-  body: { from: string; to: string; subject: string; text: string; headers: Record<string, string>; tags: { name: string; value: string }[] };
+  body: { from: string; to: string; reply_to?: string; subject: string; text: string; headers: Record<string, string>; tags: { name: string; value: string }[] };
 }
 
 /** A local stand-in for Resend's HTTP API. It remembers idempotency keys like the real one. */

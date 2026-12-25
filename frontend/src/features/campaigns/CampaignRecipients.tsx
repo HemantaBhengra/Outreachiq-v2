@@ -15,7 +15,7 @@ import { useCampaignRecipients } from "./queries";
 export function CampaignRecipients({ campaign: { id, status } }: { campaign: Campaign }) {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<number | null>(null);
+  const [added, setAdded] = useState<{ added: number; optedOut?: number } | null>(null);
   const editable = status === "DRAFT";
   const query = useCampaignRecipients(id, page);
   const remove = useApiMutation((recipientId: string) => campaignsApi.removeRecipient(id, recipientId));
@@ -31,7 +31,7 @@ export function CampaignRecipients({ campaign: { id, status } }: { campaign: Cam
         )
       }
     >
-      {added !== null && editable && <Notice>{plural(added, "recipient")} added.</Notice>}
+      {added !== null && editable && <Notice>{plural(added.added, "recipient")} added.{added.optedOut ? ` ${plural(added.optedOut, "person", "people")} opted out and stayed out.` : ""}</Notice>}
       {remove.error && <ErrorAlert error={remove.error} />}
       <QueryState query={query}>
         {({ data, pagination }) => (
@@ -71,8 +71,8 @@ export function CampaignRecipients({ campaign: { id, status } }: { campaign: Cam
         <AddRecipientsDialog
           campaignId={id}
           onClose={() => setAdding(false)}
-          onAdded={(count) => {
-            setAdded(count);
+          onAdded={(result) => {
+            setAdded(result);
             setAdding(false);
           }}
         />

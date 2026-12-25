@@ -14,7 +14,7 @@ afterAll(() => fake.close());
 
 const send = (signal = new AbortController().signal) =>
   createResendProvider({ apiKey: "test", from: "Ann <ann@example.com>" }).send({
-    to: "bo@example.com", subject: "Hi", text: "Text", headers: { "List-Unsubscribe": "<u>" },
+    to: "bo@example.com", replyTo: "me@example.com", subject: "Hi", text: "Text", headers: { "List-Unsubscribe": "<u>" },
     tags: { delivery_id: "d1", user_id: "u1" }, idempotencyKey: "d1", signal,
   });
 
@@ -23,7 +23,7 @@ it("sends the email with its key, headers and tags", async () => {
   expect(fake.requests).toEqual([{
     key: "d1",
     body: {
-      from: "Ann <ann@example.com>", to: "bo@example.com", subject: "Hi", text: "Text",
+      from: "Ann <ann@example.com>", to: "bo@example.com", reply_to: "me@example.com", subject: "Hi", text: "Text",
       headers: { "List-Unsubscribe": "<u>" },
       tags: [{ name: "delivery_id", value: "d1" }, { name: "user_id", value: "u1" }],
     },

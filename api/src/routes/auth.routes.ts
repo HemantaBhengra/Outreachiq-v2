@@ -24,5 +24,9 @@ export function authRoutes({ auth, tokens, redis }: AuthRouteOptions): Router {
   router.post("/logout", authenticate(tokens), controller.logout);
   router.get("/me", authenticate(tokens), controller.me);
   router.patch("/me", authenticate(tokens), controller.updateMe);
+  // Each email allows only a few guesses, so limiting the emails limits the guesses.
+  const sendLimit = rateLimit({ redis, name: "verification", max: 3, windowSeconds: 60 * 60, perUser: true });
+  router.post("/verification", authenticate(tokens), sendLimit, controller.sendVerification);
+  router.post("/verification/confirm", authenticate(tokens), controller.verifyEmail);
   return router;
 }

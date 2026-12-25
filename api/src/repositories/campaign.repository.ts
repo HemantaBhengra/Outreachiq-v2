@@ -1,3 +1,4 @@
+import { returnToDailyLimit } from "@outreachiq/shared/dailyLimit";
 import { launchCampaign } from "@outreachiq/shared/launch";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
 import { toDeliveryStats } from "../utils/deliveryStats";
@@ -139,6 +140,52 @@ export function createCampaignRepository(prisma: PrismaClient) {
 
     launch: (userId: string, campaignId: string, dailyLimit: number) =>
       launchCampaign(prisma, { userId, campaignId, from: "DRAFT", dailyLimit }),
+
+    /** Copied inside PostgreSQL, so the size of the group does not matter. */
+    addGroup: (userId: string, id: string, groupId: string) =>
+      changeDraft(userId, id, async (tx) => {
+        if ((await tx.recipientGroup.count({ where: { id: groupId, userId } })) === 0) return "group_not_found" as const;
+        const added = await tx.$executeRaw`
+          INSERT INTO "CampaignRecipient" ("campaignId", "recipientId", "createdAt")
+          SELECT ${id}, recipient."id", now() AT TIME ZONE 'UTC'
+          FROM "RecipientGroupMember" member
+          JOIN "Recipient" recipient ON recipient."id" = member."recipientId"
+          WHERE member."groupId" = ${groupId}
+            AND NOT EXISTS (
+              SELECT 1 FROM "Suppression" suppression
+              WHERE suppression."userId" = ${userId} AND suppression."email" = recipient."email"
+            )
+          ON CONFLICT DO NOTHING`;
+        const [row] = await tx.$queryRaw<{ count: number }[]>`
+          SELECT count(*)::int AS "count"
+          FROM "RecipientGroupMember" member
+          JOIN "Recipient" recipient ON recipient."id" = member."recipientId"
+          JOIN "Suppression" suppression
+            ON suppression."userId" = ${userId} AND suppression."email" = recipient."email"
+          WHERE member."groupId" = ${groupId}`;
+        return { added, optedOut: row!.count };
+      }),
+
+    /**
+     * Returns how many emails were cancelled, or null if it is not being sent.
+     * A worker claims a delivery with one update, so each delivery is either
+     * claimed or cancelled, never both.
+     */
+    stop: (userId: string, id: string): Promise<number | null> =>
+      prisma.$transaction(async (tx) => {
+        const { count: stopped } = await tx.campaign.updateMany({
+          where: { id, userId, status: { in: ["QUEUED", "PROCESSING"] } },
+          data: { status: "STOPPED", completedAt: new Date() },
+        });
+        if (stopped === 0) return null;
+        const { count } = await tx.emailDelivery.updateMany({
+          where: { campaignId: id, status: { in: ["PENDING", "QUEUED"] } },
+          data: { status: "CANCELLED" },
+        });
+        const { launchedAt } = await tx.campaign.findUniqueOrThrow({ where: { id }, select: { launchedAt: true } });
+        if (launchedAt) await returnToDailyLimit(tx, userId, count, launchedAt);
+        return count;
+      }),
 
     /** Null means there is no such draft. */
     schedule: (userId: string, id: string, scheduledAt: Date) =>

@@ -1,4 +1,5 @@
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import type { createEmailCodes } from "@outreachiq/shared/emailVerification";
 import type { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import type { PublicUser, UserRepository } from "../repositories/user.repository";
 import { AppError, serviceUnavailable } from "../utils/errors";
@@ -15,16 +16,30 @@ interface AuthServiceOptions {
   users: UserRepository;
   tokens: TokenService;
   resets: ReturnType<typeof createPasswordResets>;
+  codes: ReturnType<typeof createEmailCodes>;
   queueReset: (userId: string) => Promise<unknown>;
+  queueVerification: (userId: string) => Promise<unknown>;
   logger: Logger;
 }
 
 export type AuthService = ReturnType<typeof createAuthService>;
 
-export const createAuthService = ({ users, tokens, resets, queueReset, logger }: AuthServiceOptions) => ({
+export const createAuthService = ({
+  users,
+  tokens,
+  resets,
+  codes,
+  queueReset,
+  queueVerification,
+  logger,
+}: AuthServiceOptions) => ({
   async register({ name, email, password }: RegisterInput): Promise<Session> {
     const user = await users.create({ name, email, passwordHash: await hashPassword(password) });
     if (!user) throw new AppError(409, "EMAIL_TAKEN", "An account with this email already exists");
+    // The account works without the code, and the user can ask for another one.
+    queueVerification(user.id).catch((error: unknown) =>
+      logger.error("verification_failed", { userId: user.id, ...errorFields(error) })
+    );
     return { user, token: tokens.issue(user.id) };
   },
 
@@ -57,6 +72,24 @@ export const createAuthService = ({ users, tokens, resets, queueReset, logger }:
       throw new AppError(400, "INVALID_RESET_LINK", "This link has expired or was already used. Ask for a new one.");
     }
     await tokens.signOutEverywhere(userId);
+  },
+
+  async sendVerification(userId: string): Promise<void> {
+    await queueVerification(userId).catch((error: unknown) => {
+      throw serviceUnavailable(error);
+    });
+  },
+
+  async verifyEmail(userId: string, code: string): Promise<PublicUser> {
+    const valid = await codes.redeem(userId, code).catch((error: unknown) => {
+      throw serviceUnavailable(error);
+    });
+    if (!valid) {
+      throw new AppError(400, "INVALID_CODE", "This code is wrong or has expired. Use the newest email, or ask for a new code.");
+    }
+    const user = await users.setEmailVerified(userId);
+    if (!user) throw new AppError(401, "UNAUTHORIZED", "Sign in to continue");
+    return user;
   },
 
   logout: (auth: AuthContext) => tokens.revoke(auth),

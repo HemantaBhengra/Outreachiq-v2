@@ -1,8 +1,9 @@
 import type { PrismaClient } from "@outreachiq/shared/prisma";
 
 // A webhook can arrive before the worker has saved that the email was accepted,
-// and after a crash it can settle a delivery whose result was unknown.
-const unsettled = ["PENDING" as const, "QUEUED" as const, "PROCESSING" as const, "ACCEPTED" as const, "UNKNOWN" as const];
+// and after a crash it can settle a delivery whose result was unknown. A cancelled one can have been sent
+// by an earlier attempt that seemed to fail.
+const unsettled = ["PENDING" as const, "QUEUED" as const, "PROCESSING" as const, "ACCEPTED" as const, "UNKNOWN" as const, "CANCELLED" as const];
 
 /** Events can arrive in any order, so each one lists the states it may change. */
 const changes = {

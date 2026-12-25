@@ -8,7 +8,7 @@ import { formatPercent, toLocalInput } from "../src/utils/format";
 import { rates, sentCount, waitingCount } from "../src/utils/stats";
 
 const none: DeliveryStats = {
-  total: 0, pending: 0, queued: 0, processing: 0, accepted: 0, delivered: 0, bounced: 0, failed: 0, suppressed: 0, unknown: 0,
+  total: 0, pending: 0, queued: 0, processing: 0, accepted: 0, delivered: 0, bounced: 0, failed: 0, suppressed: 0, unknown: 0, cancelled: 0,
 };
 
 describe("statistics", () => {

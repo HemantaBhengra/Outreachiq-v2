@@ -22,7 +22,7 @@ export function useTestApi() {
    * skips the deliberately slow password hashing that auth tests cover.
    */
   const signIn = async (email = "ann@example.com") => {
-    const { id } = await prisma.user.create({ data: { name: "Ann", email, passwordHash: "unused" } });
+    const { id } = await prisma.user.create({ data: { name: "Ann", email, passwordHash: "unused", emailVerifiedAt: new Date() } });
     const token = createTokenService({ redis, secret: config.JWT_SECRET, ttlMinutes: 5 }).issue(id);
     const send = (method: "get" | "post" | "patch" | "delete") => (path: string, body?: object) => {
       const call = request(app)[method](`/api${path}`).set("Authorization", `Bearer ${token}`);

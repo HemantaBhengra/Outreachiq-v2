@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { EmptyState, ErrorAlert, QueryState } from "../../components/Feedback";
-import { Field } from "../../components/Field";
+import { Field, SelectField } from "../../components/Field";
 import { Pagination } from "../../components/Pagination";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useApiMutation } from "../../hooks/useApiMutation";
@@ -12,6 +12,7 @@ import { useDebounced } from "../../hooks/useDebounced";
 import { campaignsApi } from "../../services/campaigns";
 import { recipientsApi } from "../../services/recipients";
 import { plural } from "../../utils/format";
+import { useGroups } from "../groups/GroupChoice";
 
 /** The API accepts this many in one request. */
 const MAX_SELECTED = 1_000;
@@ -19,7 +20,7 @@ const MAX_SELECTED = 1_000;
 interface AddRecipientsDialogProps {
   campaignId: string;
   onClose: () => void;
-  onAdded: (count: number) => void;
+  onAdded: (result: { added: number; optedOut?: number }) => void;
 }
 
 export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipientsDialogProps) {
@@ -36,8 +37,11 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
   });
   const add = useApiMutation(
     () => campaignsApi.addRecipients(campaignId, [...selected]),
-    ({ added }) => onAdded(added)
+    onAdded
   );
+  const [groupId, setGroupId] = useState("");
+  const groups = useGroups().data ?? [];
+  const addGroup = useApiMutation(() => campaignsApi.addGroup(campaignId, groupId), onAdded);
 
   const toggle = (ids: string[], on: boolean) =>
     setSelected((current) => {
@@ -51,8 +55,28 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
 
   return (
     <Dialog title="Add recipients" onClose={onClose}>
+      {groups.length > 0 && (
+        <div className="space-y-3 border-b border-line pb-4">
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 grow">
+              <SelectField label="Add a whole group" value={groupId} onChange={(event) => setGroupId(event.target.value)}>
+                <option value="">Choose a group</option>
+                {groups.map(({ id, name, recipientCount }) => (
+                  <option key={id} value={id} disabled={recipientCount === 0}>
+                    {name} ({recipientCount})
+                  </option>
+                ))}
+              </SelectField>
+            </div>
+            <Button busy={addGroup.isPending} disabled={!groupId} onClick={() => addGroup.mutate(undefined)}>
+              Add group
+            </Button>
+          </div>
+          {addGroup.error && <ErrorAlert error={addGroup.error} />}
+        </div>
+      )}
       <Field
-        label="Search"
+        label={groups.length > 0 ? "Or search for people" : "Search"}
         type="search"
         value={text}
         maxLength={200}

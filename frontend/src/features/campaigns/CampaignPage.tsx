@@ -11,6 +11,7 @@ import { campaignsApi } from "../../services/campaigns";
 import type { Campaign, LaunchResult } from "../../types/api";
 import { formatDate, formatNumber, plural } from "../../utils/format";
 import { sentCount, waitingCount } from "../../utils/stats";
+import { useMe } from "../auth/useAuth";
 import { CampaignRecipients } from "./CampaignRecipients";
 import { EmailPreview } from "./EmailPreview";
 import { isActive, useCampaign, useOverview } from "./queries";
@@ -19,7 +20,7 @@ import { ScheduleDialog } from "./ScheduleDialog";
 function CampaignDetails({ campaign }: { campaign: Campaign }) {
   const { id, status, deliveries, recipientCount } = campaign;
   const navigate = useNavigate();
-  const [confirm, setConfirm] = useState<"launch" | "schedule" | "delete" | null>(null);
+  const [confirm, setConfirm] = useState<"launch" | "schedule" | "stop" | "delete" | null>(null);
   const [launched, setLaunched] = useState<LaunchResult | null>(null);
   const launch = useApiMutation(
     () => campaignsApi.launch(id),
@@ -33,6 +34,14 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
     () => campaignsApi.remove(id),
     () => navigate("/campaigns", { replace: true })
   );
+  const stop = useApiMutation(
+    () => campaignsApi.stop(id),
+    () => {
+      setLaunched(null);
+      setConfirm(null);
+    }
+  );
+  const me = useMe().data;
   const unschedule = useApiMutation(() => campaignsApi.unschedule(id));
   const today = useOverview().data?.today;
   const draft = status === "DRAFT";
@@ -66,6 +75,11 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
                 Cancel schedule
               </Button>
             )}
+            {isActive(campaign) && (
+              <Button variant="danger" onClick={() => setConfirm("stop")}>
+                Stop sending
+              </Button>
+            )}
             {!isActive(campaign) && (
               <Button variant="secondary" onClick={() => setConfirm("delete")}>
                 Delete
@@ -78,7 +92,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
         <StatusBadge status={status} />
         {scheduled && <span>Goes out {formatDate(campaign.scheduledAt)}</span>}
         {campaign.launchedAt && <span>Launched {formatDate(campaign.launchedAt)}</span>}
-        {campaign.completedAt && <span>Finished {formatDate(campaign.completedAt)}</span>}
+        {campaign.completedAt && <span>{status === "STOPPED" ? "Stopped" : "Finished"} {formatDate(campaign.completedAt)}</span>}
       </div>
       {campaign.scheduleError && (
         <p role="alert" className="rounded-sm border border-seal bg-white p-3 text-sm text-seal">
@@ -94,6 +108,13 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           {launched.suppressed > 0 && ` ${plural(launched.suppressed, "recipient")} opted out and will get nothing.`}
         </Notice>
       )}
+      {stop.data && status === "STOPPED" && (
+        <Notice>
+          {stop.data.cancelled > 0
+            ? `Stopped. ${plural(stop.data.cancelled, "email was", "emails were")} not sent.`
+            : "Stopped, but every email had already gone out."}
+        </Notice>
+      )}
       {!draft && !scheduled && (
         <Stats columns={6} live>
           <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
@@ -101,7 +122,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           <Stat label="Delivered" value={formatNumber(deliveries.delivered)} hint="Confirmed by the provider" />
           <Stat label="Bounced" value={formatNumber(deliveries.bounced)} />
           <Stat label="Failed" value={formatNumber(deliveries.failed + deliveries.unknown)} hint="Including unknown results" />
-          <Stat label="Not sent" value={formatNumber(deliveries.suppressed)} hint="Opted out or removed" />
+          <Stat label="Not sent" value={formatNumber(deliveries.suppressed + deliveries.cancelled)} hint="Opted out, removed or stopped" />
         </Stats>
       )}
       <EmailPreview campaign={campaign} />
@@ -116,9 +137,10 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           onClose={() => setConfirm(null)}
         >
           <p>
-            “{campaign.subject}” goes to {plural(recipientCount, "recipient")}, except anyone who opted out. A launch
-            cannot be stopped or changed.
+            “{campaign.subject}” goes to {plural(recipientCount, "recipient")}, except anyone who opted out. You
+            cannot change it after the launch.
           </p>
+          {me && <p className="mt-2">Replies go to {me.email}.</p>}
           {today && (
             <p className="mt-2">
               You can send {plural(Math.max(0, today.limit - today.used), "more email")} today, of {formatNumber(today.limit)}{" "}
@@ -128,6 +150,22 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
         </ConfirmDialog>
       )}
       {confirm === "schedule" && <ScheduleDialog campaign={campaign} onClose={() => setConfirm(null)} />}
+      {confirm === "stop" && (
+        <ConfirmDialog
+          title="Stop sending this campaign?"
+          confirmLabel="Stop sending"
+          danger
+          mutation={stop}
+          onConfirm={() => stop.mutate(undefined)}
+          onClose={() => setConfirm(null)}
+        >
+          <p>
+            {plural(deliveries.pending + deliveries.queued, "email is", "emails are")} still waiting and will not be sent.
+            Emails that already went out, or are going out right now, cannot be taken back. You cannot continue a stopped
+            campaign.
+          </p>
+        </ConfirmDialog>
+      )}
       {confirm === "delete" && (
         <ConfirmDialog
           title="Delete this campaign?"
