@@ -1,0 +1,23 @@
+# ${API_ORIGIN} is filled in when the container starts.
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  server_tokens off;
+
+  # React needs no inline scripts. The chart library sets inline styles.
+  add_header Content-Security-Policy "default-src 'self'; connect-src ${API_ORIGIN}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header Referrer-Policy no-referrer always;
+
+  # File names contain a hash, so a new version never uses an old file.
+  location /assets/ {
+    expires 1y;
+    try_files $uri =404;
+  }
+
+  # React Router handles every other path.
+  location / {
+    expires -1;
+    try_files $uri /index.html;
+  }
+}

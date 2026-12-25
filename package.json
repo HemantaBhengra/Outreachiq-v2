@@ -1,0 +1,41 @@
+{
+  "name": "outreachiq",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "shared",
+    "api",
+    "workers",
+    "frontend"
+  ],
+  "scripts": {
+    "infra:up": "docker compose up -d --wait",
+    "infra:down": "docker compose down",
+    "db:generate": "npm run db:generate --workspace api",
+    "dev:api": "npm run dev --workspace api",
+    "dev:worker": "npm run dev --workspace workers",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "build:frontend": "npm run build --workspace frontend",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test:infra:up": "docker compose -f compose.test.yaml up -d --wait",
+    "test:infra:down": "docker compose -f compose.test.yaml down",
+    "test": "vitest run --project unit --project integration",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "db:migrate": "npm run db:migrate --workspace api",
+    "test:e2e": "vitest run --project e2e"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "effect": "^3.22.1",
+    "mysql2": "^3.24.7"
+  }
+}

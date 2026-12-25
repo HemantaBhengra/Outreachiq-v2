@@ -1,0 +1,27 @@
+import { Link } from "react-router";
+import { StatusBadge } from "../../components/StatusBadge";
+import { Table } from "../../components/Table";
+import type { CampaignSummary } from "../../types/api";
+import { formatDate, formatNumber } from "../../utils/format";
+import { sentCount } from "../../utils/stats";
+
+export const CampaignTable = ({ campaigns }: { campaigns: CampaignSummary[] }) => (
+  <Table label="Campaigns" columns={["Name", "Status", "Recipients", "Sent", "Failed", "Created"]}>
+    {campaigns.map((campaign) => (
+      <tr key={campaign.id}>
+        <td className="max-w-64 truncate font-medium">
+          <Link to={`/campaigns/${campaign.id}`} className="link">
+            {campaign.name}
+          </Link>
+        </td>
+        <td>
+          <StatusBadge status={campaign.status} />
+        </td>
+        <td className="tabular-nums">{formatNumber(campaign.recipientCount)}</td>
+        <td className="tabular-nums">{formatNumber(sentCount(campaign.deliveries))}</td>
+        <td className="tabular-nums">{formatNumber(campaign.deliveries.failed)}</td>
+        <td className="whitespace-nowrap">{formatDate(campaign.createdAt)}</td>
+      </tr>
+    ))}
+  </Table>
+);

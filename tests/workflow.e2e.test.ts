@@ -1,0 +1,133 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
+import { type Browser, chromium, type Page } from "playwright-core";
+import { preview, type PreviewServer } from "vite";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { startProcess } from "./processes";
+import { useTestServices } from "./testDatabase";
+
+const API_URL = "http://localhost:3912";
+const WEB_URL = "http://localhost:5191";
+const { prisma, queue } = useTestServices();
+
+const cleanups: (() => unknown)[] = [];
+let browser: Browser;
+
+beforeAll(async () => {
+  const outDir = mkdtempSync(join(tmpdir(), "outreachiq-e2e-"));
+  cleanups.push(() => rmSync(outDir, { recursive: true, force: true }));
+  execFileSync(process.execPath, ["node_modules/vite/bin/vite.js", "build", "frontend", "--outDir", outDir], {
+    env: { ...process.env, NODE_ENV: "production", VITE_API_URL: API_URL },
+    stdio: "pipe",
+  });
+  const web: PreviewServer = await preview({
+    root: "frontend",
+    logLevel: "error",
+    build: { outDir },
+    preview: { port: 5191, strictPort: true },
+  });
+  cleanups.push(() => web.close());
+
+  const api = startProcess("api/src/server.ts", { API_PORT: "3912", CORS_ORIGINS: WEB_URL });
+  cleanups.push(() => api.kill());
+  await api.waitFor("api_started");
+
+  // Uses the installed browser. Set BROWSER_CHANNEL=chrome if you have no Edge.
+  browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL ?? "msedge" });
+  cleanups.push(() => browser.close());
+});
+afterAll(async () => {
+  for (const cleanup of cleanups.reverse()) await cleanup();
+});
+
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const confirm = (page: Page, name: string) => page.getByRole("dialog").getByRole("button", { name }).click();
+const cell = (page: Page, name: string) => page.getByRole("cell", { name, exact: true });
+const menu = (page: Page, name: string) =>
+  page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
+
+async function draftCampaign(page: Page, name: string) {
+  await menu(page, "Campaigns");
+  await page.getByRole("link", { name: "New campaign" }).click();
+  await page.getByLabel("Campaign name").fill(name);
+  await page.getByLabel("Email subject").fill("Hello");
+  await page.getByLabel("Email text").fill("Hi there");
+  await button(page, "Save draft").click();
+  await page.getByRole("heading", { name }).waitFor();
+  await button(page, "Add recipients").click();
+}
+
+it("runs the complete workflow", async () => {
+  const page = await browser.newPage();
+  page.setDefaultTimeout(10_000);
+  const pageErrors: Error[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error));
+
+  // Register, sign out, log in.
+  await page.goto(`${WEB_URL}/register`);
+  await page.getByLabel("Name").fill("Ann");
+  await page.getByLabel("Email").fill("ann@example.com");
+  await page.getByLabel("Password").fill("correct horse battery");
+  await button(page, "Create account").click();
+  await button(page, "Sign out").click();
+  await page.getByLabel("Email").fill("ann@example.com");
+  await page.getByLabel("Password").fill("correct horse battery");
+  await button(page, "Sign in").click();
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+
+  // Add recipients. "+down" always gets a temporary error.
+  await menu(page, "Recipients");
+  for (const email of ["bo@example.com", "cy+down@example.com"]) {
+    await button(page, "Add recipient").click();
+    await page.getByRole("dialog").getByLabel("Name").fill("Someone");
+    await page.getByRole("dialog").getByLabel("Email").fill(email);
+    await confirm(page, "Save");
+    await cell(page, email).waitFor();
+  }
+
+  // Create and launch a campaign. No worker is running yet, so the jobs wait.
+  await draftCampaign(page, "First campaign");
+  await page.getByLabel("Select everyone on this page").check();
+  await confirm(page, "Add 2 recipients");
+  await button(page, "Launch").click();
+  await confirm(page, "Launch");
+  await page.getByText("Launched with 2 emails.").waitFor();
+  await expect.poll(() => queue.getWaitingCount()).toBe(2);
+
+  // The worker sends one email. The other fails three times.
+  const worker = startProcess("workers/src/index.ts", { SIMULATED_DELAY_MS: "50", RETRY_DELAY_SECONDS: "0.1" });
+  cleanups.push(() => worker.kill());
+  await page.getByText("Completed").waitFor({ timeout: 20_000 });
+  const statuses = async () =>
+    (await prisma.emailDelivery.findMany({ orderBy: { email: "asc" } })).map((row) => [row.status, row.attemptCount]);
+  expect(await statuses()).toEqual([["ACCEPTED", 1], ["FAILED", 3]]);
+
+  // It is in the dead-letter list. Retrying gives it three new attempts.
+  await menu(page, "Failed emails");
+  await cell(page, "cy+down@example.com").waitFor();
+  await button(page, "Retry cy+down@example.com").click();
+  await confirm(page, "Retry");
+  const attempts = () => worker.output().split('"event":"provider_error"').length - 1;
+  await expect.poll(attempts, { timeout: 15_000 }).toBe(6);
+  await expect.poll(statuses).toEqual([["ACCEPTED", 1], ["FAILED", 3]]);
+
+  // The recipient unsubscribes in their own browser, with the link from the email.
+  const { id: userId } = await prisma.user.findFirstOrThrow();
+  const token = createUnsubscribeTokens(process.env.UNSUBSCRIBE_SECRET!).create({ userId, email: "bo@example.com" });
+  const recipientPage = await browser.newPage();
+  await recipientPage.goto(`${API_URL}/api/unsubscribe?token=${token}`);
+  await button(recipientPage, "Unsubscribe").click();
+  await recipientPage.getByRole("heading", { name: "You are unsubscribed" }).waitFor();
+
+  // The address is blocked and cannot be chosen for a new campaign.
+  await menu(page, "Recipients");
+  await page.reload();
+  await page.getByRole("row", { name: /bo@example.com/ }).getByText("Opted out").waitFor();
+  await draftCampaign(page, "Second campaign");
+  expect(await page.getByRole("checkbox", { name: /bo@example.com/ }).isDisabled()).toBe(true);
+
+  expect(pageErrors).toEqual([]);
+});

@@ -1,0 +1,84 @@
+import type { Logger } from "@outreachiq/shared/logger";
+import type { CampaignRepository } from "../repositories/campaign.repository";
+import type { RecipientRepository } from "../repositories/recipient.repository";
+import { AppError, notFoundError } from "../utils/errors";
+import type { CampaignInput, CampaignListInput, CampaignUpdate } from "../validators/campaign.validator";
+import type { PageInput } from "../validators/common";
+
+interface CampaignServiceOptions {
+  campaigns: CampaignRepository;
+  recipients: RecipientRepository;
+  logger: Logger;
+  /** Puts the saved deliveries of a campaign into the queue. */
+  dispatch: (campaignId: string) => void;
+}
+
+export type CampaignService = ReturnType<typeof createCampaignService>;
+
+export function createCampaignService({ campaigns, recipients, logger, dispatch }: CampaignServiceOptions) {
+  const get = async (userId: string, id: string) => {
+    const campaign = await campaigns.find(userId, id);
+    if (!campaign) throw notFoundError("Campaign");
+    return campaign;
+  };
+
+  /**
+   * Writes include the allowed status in the query, so a launch cannot slip in
+   * between a check and the write. Only when nothing matched do we look up why.
+   */
+  const refuse = async (userId: string, id: string, code: string, message: string): Promise<never> => {
+    await get(userId, id); // Throws 404 if it does not exist.
+    throw new AppError(409, code, message);
+  };
+  const refuseNotDraft = (userId: string, id: string) =>
+    refuse(userId, id, "CAMPAIGN_NOT_DRAFT", "Only a draft campaign can be changed");
+
+  return {
+    get,
+    list: (userId: string, input: CampaignListInput) => campaigns.list(userId, input),
+    create: (userId: string, input: CampaignInput) => campaigns.create(userId, input),
+
+    async update(userId: string, id: string, input: CampaignUpdate) {
+      return (await campaigns.updateDraft(userId, id, input)) ?? refuseNotDraft(userId, id);
+    },
+
+    async remove(userId: string, id: string) {
+      if (await campaigns.removeInactive(userId, id)) return;
+      await refuse(userId, id, "CAMPAIGN_ACTIVE", "A campaign cannot be deleted while it is being sent");
+    },
+
+    async listRecipients(userId: string, id: string, page: PageInput) {
+      await get(userId, id);
+      return recipients.listForCampaign(userId, id, page);
+    },
+
+    async addRecipients(userId: string, id: string, recipientIds: string[]) {
+      const result = await campaigns.addRecipients(userId, id, recipientIds);
+      if (result === "not_draft") return refuseNotDraft(userId, id);
+      if (result === "recipient_not_found") throw notFoundError("One or more recipients");
+      if ("suppressedIds" in result) {
+        throw new AppError(409, "RECIPIENT_SUPPRESSED", "Some recipients have opted out of your emails", {
+          recipientIds: result.suppressedIds,
+        });
+      }
+      return result;
+    },
+
+    async removeRecipients(userId: string, id: string, recipientIds: string[]) {
+      const result = await campaigns.removeRecipients(userId, id, recipientIds);
+      if (result === "not_draft") await refuseNotDraft(userId, id);
+    },
+
+    async launch(userId: string, id: string) {
+      const result = await campaigns.launch(userId, id);
+      if (result === "not_draft") return refuseNotDraft(userId, id);
+      if (result === "no_recipients") {
+        throw new AppError(409, "NO_ELIGIBLE_RECIPIENTS", "The campaign has nobody to send to");
+      }
+      logger.info("campaign_launched", { campaignId: id, ...result });
+
+      dispatch(id);
+      return { campaignId: id, status: "QUEUED" as const, ...result };
+    },
+  };
+}

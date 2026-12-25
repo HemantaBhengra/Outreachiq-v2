@@ -1,0 +1,101 @@
+import { dispatchPending } from "@outreachiq/shared/dispatch";
+import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import type { PrismaClient } from "@outreachiq/shared/prisma";
+import type { EmailQueue } from "@outreachiq/shared/queue";
+import type { Redis } from "@outreachiq/shared/redis";
+import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
+import cors from "cors";
+import express, { type Express } from "express";
+import helmet from "helmet";
+import type { ApiConfig } from "./config/env";
+import { authenticate } from "./middleware/authenticate";
+import { errorHandler, notFound } from "./middleware/errorHandler";
+import { requestLogger } from "./middleware/requestLogger";
+import { createCampaignRepository } from "./repositories/campaign.repository";
+import { createDeadLetterRepository } from "./repositories/deadLetter.repository";
+import { createDeliveryEventRepository } from "./repositories/deliveryEvent.repository";
+import { createRecipientRepository } from "./repositories/recipient.repository";
+import { createSuppressionRepository } from "./repositories/suppression.repository";
+import { createUserRepository } from "./repositories/user.repository";
+import { analyticsRoutes } from "./routes/analytics.routes";
+import { authRoutes } from "./routes/auth.routes";
+import { campaignRoutes } from "./routes/campaign.routes";
+import { deadLetterRoutes } from "./routes/deadLetter.routes";
+import { healthRoutes } from "./routes/health.routes";
+import { recipientRoutes } from "./routes/recipient.routes";
+import { unsubscribeRoutes } from "./routes/unsubscribe.routes";
+import { webhookRoutes } from "./routes/webhook.routes";
+import { createAuthService } from "./services/auth.service";
+import { createCampaignService } from "./services/campaign.service";
+import { createDeadLetterService } from "./services/deadLetter.service";
+import { createRecipientService } from "./services/recipient.service";
+import { createTokenService } from "./services/token.service";
+import { createWebhookService } from "./services/webhook.service";
+
+export interface AppOptions {
+  config: Omit<ApiConfig, "DATABASE_URL" | "REDIS_URL">;
+  logger: Logger;
+  prisma: PrismaClient;
+  redis: Redis;
+  queue: Pick<EmailQueue, "addBulk">;
+}
+
+/** Builds the app without opening a port, so tests can use it directly. */
+export function createApp({ config, logger, prisma, redis, queue }: AppOptions): Express {
+  const app = express();
+  app.set("trust proxy", config.TRUST_PROXY_HOPS);
+
+  app.use(requestLogger(logger));
+  app.use(helmet());
+  app.use(
+    cors({
+      origin: config.CORS_ORIGINS,
+      exposedHeaders: ["X-Request-Id", "Retry-After"],
+      maxAge: 600,
+    })
+  );
+  const suppressions = createSuppressionRepository(prisma);
+  if (config.RESEND_WEBHOOK_SECRET) {
+    const webhooks = createWebhookService({
+      secret: config.RESEND_WEBHOOK_SECRET,
+      events: createDeliveryEventRepository(prisma),
+      suppressions,
+      logger,
+    });
+    app.use("/api/webhooks", webhookRoutes(webhooks));
+  }
+  app.use(express.json({ limit: "1mb" }));
+
+  const tokens = createTokenService({ redis, secret: config.JWT_SECRET, ttlMinutes: config.JWT_TTL_MINUTES });
+  const users = createUserRepository(prisma);
+  const recipients = createRecipientRepository(prisma);
+  const campaigns = createCampaignRepository(prisma);
+
+  app.use(healthRoutes({ prisma, redis }, logger));
+  const unsubscribeTokens = createUnsubscribeTokens(config.UNSUBSCRIBE_SECRET);
+  app.use("/api/unsubscribe", unsubscribeRoutes({ tokens: unsubscribeTokens, suppressions }));
+  app.use("/api/auth", authRoutes({ auth: createAuthService({ users, tokens }), tokens, redis }));
+  app.use("/api/recipients", authenticate(tokens), recipientRoutes(createRecipientService(recipients)));
+  // The deliveries are already saved, so a response does not wait for Redis. If
+  // this fails, the worker's sweep queues them later.
+  const dispatch = (campaignId: string) => {
+    dispatchPending({ prisma, queue, logger }, { campaignId }).catch((error: unknown) => {
+      logger.error("dispatch_failed", { campaignId, ...errorFields(error) });
+    });
+  };
+  const campaignService = createCampaignService({
+    campaigns,
+    recipients,
+    logger,
+    dispatch,
+  });
+  app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService));
+  const deadLetterService = createDeadLetterService(createDeadLetterRepository(prisma), dispatch);
+  app.use("/api/dead-letters", authenticate(tokens), deadLetterRoutes(deadLetterService));
+
+  app.use("/api/analytics", authenticate(tokens), analyticsRoutes(prisma));
+
+  app.use(notFound);
+  app.use(errorHandler(logger));
+  return app;
+}

@@ -1,0 +1,49 @@
+# Local PostgreSQL and Redis. The API, worker and frontend run on your machine.
+# Ports are bound to 127.0.0.1 so nothing is reachable from the network.
+name: outreachiq-dev
+
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: outreachiq
+      POSTGRES_USER: outreachiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env first}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Checking over TCP avoids reporting ready during the image's init phase.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U outreachiq -d outreachiq"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-bookworm
+    # Append-only persistence keeps queued jobs across restarts. noeviction is
+    # required for a queue: Redis must never drop job data to free memory.
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?Copy .env.example to .env first}
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:

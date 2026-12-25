@@ -1,0 +1,139 @@
+import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import type { PrismaClient } from "@outreachiq/shared/prisma";
+import { emailJobSchema, MAX_ATTEMPTS } from "@outreachiq/shared/queue";
+import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
+import { type EmailProvider, EmailRejectedError } from "../providers/emailProvider";
+import { completeFinishedCampaigns } from "../services/campaignCompletion";
+import { addUnsubscribe } from "../services/emailContent";
+
+/** Shorter than the shutdown limit, so a stopping worker can finish its sends. */
+const SEND_TIMEOUT_MS = 10_000;
+
+interface ProcessorOptions {
+  prisma: PrismaClient;
+  provider: EmailProvider;
+  logger: Logger;
+  /** For unsubscribe links. */
+  unsubscribeSecret: string;
+  publicApiUrl: string;
+  sendTimeoutMs?: number;
+}
+
+export type EmailResult =
+  | { outcome: "accepted"; messageId: string }
+  | { outcome: "failed" | "suppressed" }
+  | { outcome: "skipped"; reason: "not_found" | "already_handled" };
+
+/** Thrown so that Bull runs the job again after a delay. */
+export class RetryLaterError extends Error {
+  override name = "RetryLaterError";
+}
+
+/** Handles one job from the queue. */
+export function createEmailProcessor({
+  prisma,
+  provider,
+  logger,
+  unsubscribeSecret,
+  publicApiUrl,
+  sendTimeoutMs = SEND_TIMEOUT_MS,
+}: ProcessorOptions) {
+  const unsubscribeTokens = createUnsubscribeTokens(unsubscribeSecret);
+
+  return async (job: { id: string | number; data: unknown }): Promise<EmailResult> => {
+    const { deliveryId, campaignId } = emailJobSchema.parse(job.data);
+    const log = logger.child({ jobId: job.id, deliveryId, campaignId });
+
+    const result = await sendDelivery(deliveryId, log);
+    if (result.outcome !== "skipped") await completeFinishedCampaigns(prisma, log, campaignId);
+    log.info("job_finished", { ...result });
+    return result;
+  };
+
+  async function sendDelivery(id: string, log: Logger): Promise<EmailResult> {
+    // The claim. Only one worker can move the row to PROCESSING, so a duplicate
+    // job stops here. PENDING is allowed because a job can start before the
+    // dispatcher has marked its delivery as QUEUED.
+    const claim = await prisma.emailDelivery.updateMany({
+      where: { id, status: { in: ["PENDING", "QUEUED"] } },
+      data: { status: "PROCESSING", attemptCount: { increment: 1 } },
+    });
+    const delivery = await prisma.emailDelivery.findUnique({
+      where: { id },
+      include: { campaign: true },
+    });
+    if (!delivery) return { outcome: "skipped", reason: "not_found" };
+    if (claim.count === 0) return { outcome: "skipped", reason: "already_handled" };
+
+    const { campaign } = delivery;
+    await prisma.campaign.updateMany({
+      where: { id: campaign.id, status: "QUEUED" },
+      data: { status: "PROCESSING" },
+    });
+
+    // Checked now, not at launch: the recipient may have opted out since.
+    const suppression = await prisma.suppression.findUnique({
+      where: { userId_email: { userId: campaign.userId, email: delivery.email } },
+    });
+    if (suppression || !delivery.recipientId) {
+      await prisma.emailDelivery.update({ where: { id }, data: { status: "SUPPRESSED" } });
+      return { outcome: "suppressed" };
+    }
+
+    // The provider already accepted this email once and reported later that it
+    // failed. With the old key it would repeat that answer instead of sending.
+    const { providerMessageId } = delivery;
+    const idempotencyKey = providerMessageId ? `${id}-${providerMessageId}` : id;
+
+    let messageId: string;
+    try {
+      ({ messageId } = await provider.send({
+        to: delivery.email,
+        subject: campaign.subject,
+        ...addUnsubscribe(
+          campaign.body,
+          { userId: campaign.userId, email: delivery.email },
+          unsubscribeTokens,
+          publicApiUrl
+        ),
+        tags: { delivery_id: id, user_id: campaign.userId },
+        idempotencyKey,
+        signal: AbortSignal.timeout(sendTimeoutMs),
+      }));
+    } catch (error) {
+      // The database counts the attempts, not Bull, so the count survives a
+      // crash and the loss of a job in Redis.
+      const { attemptCount } = delivery;
+      const retry = !(error instanceof EmailRejectedError) && attemptCount < MAX_ATTEMPTS;
+      log.warn("provider_error", { provider: provider.name, attemptCount, retry, ...errorFields(error) });
+
+      const lastError = error instanceof Error ? error.message : "Unknown error";
+      // Matching the attempt number means a worker that was too slow, and has
+      // been replaced, cannot overwrite the newer attempt.
+      const { count } = await prisma.emailDelivery.updateMany({
+        where: { id, status: "PROCESSING", attemptCount },
+        data: retry
+          ? { status: "QUEUED", lastError }
+          : { status: "FAILED", lastError, failedAt: new Date() },
+      });
+      if (count === 0) return { outcome: "skipped", reason: "already_handled" };
+      if (retry) throw new RetryLaterError(lastError);
+      return { outcome: "failed" };
+    }
+
+    // Outside the try block: if saving fails, the email was still accepted, so
+    // it must not be recorded as FAILED. The sweep recovers it instead.
+    // A webhook may already have saved a later state, which must not be undone.
+    await prisma.emailDelivery.updateMany({
+      where: { id, status: { in: ["PENDING", "QUEUED", "PROCESSING", "UNKNOWN"] } },
+      data: {
+        status: "ACCEPTED",
+        sentAt: new Date(),
+        providerMessageId: messageId,
+        lastError: null,
+        failedAt: null,
+      },
+    });
+    return { outcome: "accepted", messageId };
+  }
+}

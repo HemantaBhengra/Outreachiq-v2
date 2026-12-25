@@ -1,0 +1,734 @@
+openapi: 3.1.0
+info:
+  title: OutreachIQ API
+  version: 0.1.0
+  description: |
+    The agreed design for the REST API, written before the code. `x-milestone`
+    on each operation says when it is built. **All of it is
+    implemented.**
+
+    Rules that apply everywhere:
+
+    - Request and response bodies are JSON unless stated otherwise.
+    - Private routes need `Authorization: Bearer <token>`. The user is always
+      taken from the token, never from the request body.
+    - A record that belongs to another user returns 404, so IDs reveal nothing.
+    - Unknown fields in recipient and campaign bodies are refused, not ignored.
+    - Errors look like `{ "error": { "code", "message", "details" } }`.
+    - 503 `SERVICE_UNAVAILABLE` means Redis is down, so tokens and rate limits
+      cannot be checked.
+    - Every response has an `X-Request-Id` header that matches the API logs.
+  license:
+    name: Private
+    identifier: LicenseRef-Private
+servers:
+  - url: http://localhost:3000
+    description: Local development
+security:
+  - bearerAuth: []
+tags:
+  - name: Health
+  - name: Auth
+  - name: Recipients
+  - name: Campaigns
+  - name: Dead letters
+  - name: Analytics
+  - name: Public
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: The process is running
+      x-milestone: 1
+      security: []
+      responses:
+        "200":
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties: { status: { const: ok } }
+  /ready:
+    get:
+      tags: [Health]
+      operationId: getReadiness
+      summary: PostgreSQL and Redis are reachable
+      x-milestone: 1
+      security: []
+      responses:
+        "200":
+          description: Ready
+          content: { application/json: { schema: { $ref: "#/components/schemas/Readiness" } } }
+        "503":
+          description: At least one dependency is unavailable
+          content: { application/json: { schema: { $ref: "#/components/schemas/Readiness" } } }
+
+  /api/auth/register:
+    post:
+      tags: [Auth]
+      operationId: register
+      summary: Create an account and sign in
+      description: Limited to 10 requests per client every 15 minutes.
+      x-milestone: 2
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                email: { $ref: "#/components/schemas/Email" }
+                password:
+                  type: string
+                  minLength: 10
+                  description: At most 72 UTF-8 bytes, which is the bcrypt limit.
+      responses:
+        "201":
+          description: Account created
+          content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409":
+          description: "`EMAIL_TAKEN`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Sign in
+      description: Limited to 10 requests per client every 15 minutes.
+      x-milestone: 2
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { $ref: "#/components/schemas/Email" }
+                password: { type: string }
+      responses:
+        "200":
+          description: Signed in
+          content: { application/json: { schema: { $ref: "#/components/schemas/Session" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401":
+          description: "`INVALID_CREDENTIALS`. The same answer for an unknown email and a wrong password."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Revoke the current token
+      description: Other sessions of the same user stay signed in.
+      x-milestone: 2
+      responses:
+        "204": { description: Token revoked }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: The signed-in user
+      x-milestone: 2
+      responses:
+        "200":
+          description: Current user
+          content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    patch:
+      tags: [Auth]
+      operationId: updateCurrentUser
+      summary: Change the account name
+      x-milestone: 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties: { name: { type: string, minLength: 1, maxLength: 100 } }
+      responses:
+        "200":
+          description: Updated user
+          content: { application/json: { schema: { $ref: "#/components/schemas/User" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/recipients:
+    get:
+      tags: [Recipients]
+      operationId: listRecipients
+      summary: List recipients, newest first
+      x-milestone: 3
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: search
+          in: query
+          description: Matches part of the name or email.
+          schema: { type: string, maxLength: 200 }
+      responses:
+        "200":
+          description: One page of recipients
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Recipient" } }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Recipients]
+      operationId: createRecipient
+      summary: Add a recipient
+      x-milestone: 3
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RecipientInput" } } }
+      responses:
+        "201":
+          description: Recipient added
+          content: { application/json: { schema: { $ref: "#/components/schemas/Recipient" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "409":
+          description: "`RECIPIENT_EXISTS`. You already have a recipient with this email."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/recipients/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Recipients]
+      operationId: getRecipient
+      summary: Get a recipient
+      x-milestone: 3
+      responses:
+        "200":
+          description: Recipient
+          content: { application/json: { schema: { $ref: "#/components/schemas/Recipient" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Recipients]
+      operationId: updateRecipient
+      summary: Change a recipient
+      x-milestone: 3
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/RecipientUpdate" } } }
+      responses:
+        "200":
+          description: Updated recipient
+          content: { application/json: { schema: { $ref: "#/components/schemas/Recipient" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`RECIPIENT_EXISTS`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      tags: [Recipients]
+      operationId: deleteRecipient
+      summary: Remove a recipient
+      description: Delivery history and any unsubscribe are kept.
+      x-milestone: 3
+      responses:
+        "204": { description: Removed }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/campaigns:
+    get:
+      tags: [Campaigns]
+      operationId: listCampaigns
+      summary: List campaigns with their delivery counts, newest first
+      description: The email body is left out. Get a single campaign to read it.
+      x-milestone: 3
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          schema: { $ref: "#/components/schemas/CampaignStatus" }
+      responses:
+        "200":
+          description: One page of campaigns
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/CampaignSummary" } }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+    post:
+      tags: [Campaigns]
+      operationId: createCampaign
+      summary: Create a draft campaign
+      x-milestone: 3
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CampaignInput" } } }
+      responses:
+        "201":
+          description: Draft created
+          content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/campaigns/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Campaigns]
+      operationId: getCampaign
+      summary: Get a campaign with its delivery counts
+      x-milestone: 3
+      responses:
+        "200":
+          description: Campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      tags: [Campaigns]
+      operationId: updateCampaign
+      summary: Edit a draft
+      description: The status cannot be set here. Only the server changes it.
+      x-milestone: 3
+      requestBody:
+        required: true
+        content: { application/json: { schema: { $ref: "#/components/schemas/CampaignUpdate" } } }
+      responses:
+        "200":
+          description: Updated campaign
+          content: { application/json: { schema: { $ref: "#/components/schemas/Campaign" } } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotDraft" }
+    delete:
+      tags: [Campaigns]
+      operationId: deleteCampaign
+      summary: Delete a campaign that is not being sent
+      x-milestone: 3
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_ACTIVE`. The campaign is QUEUED or PROCESSING."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/campaigns/{id}/recipients:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Campaigns]
+      operationId: listCampaignRecipients
+      summary: List the campaign's recipients
+      x-milestone: 3
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: One page of recipients
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/Recipient" } }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    post:
+      tags: [Campaigns]
+      operationId: addCampaignRecipients
+      summary: Add recipients to a draft
+      description: Recipients already in the campaign are left as they are.
+      x-milestone: 3
+      requestBody: { $ref: "#/components/requestBodies/RecipientIds" }
+      responses:
+        "200":
+          description: Number of recipients added
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added]
+                properties: { added: { type: integer, minimum: 0 } }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_DRAFT`, or `RECIPIENT_SUPPRESSED` with the affected IDs in `details.recipientIds`. Nobody is added."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    delete:
+      tags: [Campaigns]
+      operationId: removeCampaignRecipients
+      summary: Remove recipients from a draft
+      x-milestone: 3
+      parameters:
+        - name: recipientId
+          in: query
+          required: true
+          description: Repeat the parameter to remove several recipients.
+          schema: { type: array, minItems: 1, maxItems: 100, items: { type: string } }
+      responses:
+        "204": { description: Removed }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/NotDraft" }
+  /api/campaigns/{id}/launch:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Campaigns]
+      operationId: launchCampaign
+      summary: Start sending
+      description: |
+        Returns once the deliveries are saved, without waiting for any email.
+        Of several simultaneous launches, exactly one succeeds.
+      x-milestone: 4
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campaignId, status, deliveries, suppressed]
+                properties:
+                  campaignId: { type: string }
+                  status: { const: QUEUED }
+                  deliveries: { type: integer, minimum: 1 }
+                  suppressed: { type: integer, minimum: 0, description: Recipients left out }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_DRAFT` or `NO_ELIGIBLE_RECIPIENTS`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/campaigns/{id}/analytics:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [Analytics]
+      operationId: getCampaignAnalytics
+      summary: Delivery counts for one campaign
+      x-milestone: 6
+      responses:
+        "200":
+          description: Counts from stored deliveries
+          content: { application/json: { schema: { $ref: "#/components/schemas/DeliveryStats" } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+
+  /api/dead-letters:
+    get:
+      tags: [Dead letters]
+      operationId: listDeadLetters
+      summary: Deliveries that need a person, newest first
+      description: |
+        `FAILED` means refused for good, or every attempt used. `UNKNOWN` means a
+        crash hid the result, so retrying it may send a second email.
+      x-milestone: 5
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: One page of failed deliveries
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, pagination]
+                properties:
+                  data: { type: array, items: { $ref: "#/components/schemas/DeadLetter" } }
+                  pagination: { $ref: "#/components/schemas/Pagination" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /api/dead-letters/{id}/retry:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Dead letters]
+      operationId: retryDeadLetter
+      summary: Queue a failed delivery again
+      x-milestone: 5
+      responses:
+        "202": { description: Accepted with a fresh set of attempts. A finished campaign is open again until it is sent. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`DELIVERY_NOT_FAILED`"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  /api/analytics/overview:
+    get:
+      tags: [Analytics]
+      operationId: getAnalyticsOverview
+      summary: Totals for the signed-in user
+      x-milestone: 6
+      responses:
+        "200":
+          description: Counts from stored data
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [campaigns, recipients, deliveries]
+                properties:
+                  campaigns: { type: integer }
+                  recipients: { type: integer }
+                  deliveries: { $ref: "#/components/schemas/DeliveryStats" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+
+  /api/unsubscribe:
+    parameters:
+      - name: token
+        in: query
+        required: true
+        description: Signed token from the email.
+        schema: { type: string }
+    get:
+      tags: [Public]
+      operationId: showUnsubscribe
+      summary: Confirmation page
+      description: Changes nothing, because mail scanners open links automatically.
+      x-milestone: 6
+      security: []
+      responses:
+        "200":
+          description: Page with an unsubscribe button
+          content: { text/html: { schema: { type: string } } }
+        "400":
+          description: The token is invalid
+          content: { text/html: { schema: { type: string } } }
+    post:
+      tags: [Public]
+      operationId: unsubscribe
+      summary: Unsubscribe
+      description: |
+        Used by the confirmation page and by one-click unsubscribe in mail apps
+        (RFC 8058). Repeating the request has no further effect.
+      x-milestone: 6
+      security: []
+      responses:
+        "200":
+          description: Unsubscribed
+          content: { text/html: { schema: { type: string } } }
+        "400":
+          description: The token is invalid
+          content: { text/html: { schema: { type: string } } }
+  /api/webhooks/resend:
+    post:
+      tags: [Public]
+      operationId: receiveResendEvent
+      summary: Delivery events from Resend
+      description: "Authenticated by the webhook signature. A repeated event is ignored. The route returns 404 until RESEND_WEBHOOK_SECRET is set."
+      x-milestone: 6
+      security: []
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object } } }
+      responses:
+        "204": { description: Recorded or ignored }
+        "400":
+          description: "`INVALID_SIGNATURE` or an unreadable body"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 1, maximum: 100000, default: 1 } }
+    PageSize: { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+  requestBodies:
+    RecipientIds:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [recipientIds]
+            properties:
+              recipientIds: { type: array, minItems: 1, maxItems: 1000, items: { type: string } }
+  responses:
+    ValidationError:
+      description: "`VALIDATION_ERROR` with the invalid fields in `details`, or `INVALID_JSON`"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: "`UNAUTHORIZED`. The token is missing, invalid, expired or revoked."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotFound:
+      description: "`NOT_FOUND`. It does not exist or belongs to another user."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    NotDraft:
+      description: "`CAMPAIGN_NOT_DRAFT`. Only drafts can be edited."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    RateLimited:
+      description: "`RATE_LIMITED`. See the `Retry-After` header."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  schemas:
+    Email:
+      type: string
+      format: email
+      description: Trimmed and lowercased before it is stored.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { description: "Extra information, present for some codes" }
+    Pagination:
+      type: object
+      required: [page, pageSize, total]
+      properties:
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+    Readiness:
+      type: object
+      required: [status, checks]
+      properties:
+        status: { enum: [ready, unavailable] }
+        checks:
+          type: object
+          required: [database, redis]
+          properties:
+            database: { enum: [ok, error] }
+            redis: { enum: [ok, error] }
+    User:
+      type: object
+      required: [id, name, email, createdAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { $ref: "#/components/schemas/Email" }
+        createdAt: { type: string, format: date-time }
+    Session:
+      type: object
+      required: [user, token]
+      properties:
+        user: { $ref: "#/components/schemas/User" }
+        token: { type: string }
+    RecipientInput:
+      type: object
+      additionalProperties: false
+      required: [name, email]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { $ref: "#/components/schemas/Email" }
+    RecipientUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        email: { $ref: "#/components/schemas/Email" }
+    Recipient:
+      type: object
+      required: [id, name, email, status, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { $ref: "#/components/schemas/Email" }
+        status:
+          enum: [SUBSCRIBED, SUPPRESSED]
+          description: Worked out from the suppression list, so the two cannot disagree.
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CampaignStatus:
+      enum: [DRAFT, QUEUED, PROCESSING, COMPLETED, FAILED]
+    CampaignInput:
+      type: object
+      additionalProperties: false
+      required: [name, subject, body]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 50000 }
+    CampaignUpdate:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        subject: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, minLength: 1, maxLength: 50000 }
+    CampaignSummary:
+      type: object
+      required: [id, name, subject, status, recipientCount, deliveries, launchedAt, completedAt, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        subject: { type: string }
+        status: { $ref: "#/components/schemas/CampaignStatus" }
+        recipientCount: { type: integer }
+        deliveries: { $ref: "#/components/schemas/DeliveryStats" }
+        launchedAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    Campaign:
+      allOf:
+        - $ref: "#/components/schemas/CampaignSummary"
+        - type: object
+          required: [body]
+          properties: { body: { type: string } }
+    DeliveryStats:
+      type: object
+      description: |
+        Number of deliveries in each state. `accepted` means the provider took
+        the email. `delivered` needs a provider event that confirms it.
+        `unknown` means a crash hid whether the provider took it.
+      required: [total, pending, queued, processing, accepted, delivered, bounced, failed, suppressed, unknown]
+      properties:
+        total: { type: integer }
+        pending: { type: integer }
+        queued: { type: integer }
+        processing: { type: integer }
+        accepted: { type: integer }
+        delivered: { type: integer }
+        bounced: { type: integer }
+        failed: { type: integer }
+        suppressed: { type: integer }
+        unknown: { type: integer }
+    DeadLetter:
+      type: object
+      required: [id, campaignId, campaignName, recipientEmail, status, attemptCount, lastError, failedAt]
+      properties:
+        id: { type: string, description: The delivery ID }
+        campaignId: { type: string }
+        campaignName: { type: string }
+        recipientEmail: { $ref: "#/components/schemas/Email" }
+        status: { enum: [FAILED, UNKNOWN] }
+        attemptCount: { type: integer }
+        lastError: { type: string }
+        failedAt: { type: string, format: date-time }

@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+shared/src/generated
+docs
+tests
+**/tests
+*.md

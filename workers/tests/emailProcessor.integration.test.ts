@@ -1,0 +1,281 @@
+import { describe, expect, it, vi } from "vitest";
+import { useTestServices } from "../../tests/testDatabase";
+import { createEmailProcessor, RetryLaterError } from "../src/processors/emailProcessor";
+import { type EmailMessage, EmailRejectedError } from "../src/providers/emailProvider";
+import { startSweeper } from "../src/services/sweeper";
+
+const { lines, logger, prisma, queue } = useTestServices();
+
+const unsubscribeSecret = process.env.UNSUBSCRIBE_SECRET!;
+const DAY = 24 * 60 * 60 * 1_000;
+const ago = (ms: number) => new Date(Date.now() - ms);
+
+/** A launched campaign with one queued delivery per recipient. */
+async function launched(count: number) {
+  const user = await prisma.user.create({ data: { name: "Ann", email: "ann@example.com", passwordHash: "x" } });
+  const campaign = await prisma.campaign.create({
+    data: { userId: user.id, name: "n", subject: "Hello", body: "Hi there", status: "QUEUED" },
+  });
+  const jobs: {
+    id: string;
+    email: string;
+    recipientId: string;
+    data: { deliveryId: string; campaignId: string };
+  }[] = [];
+  for (let i = 0; i < count; i += 1) {
+    const email = `r${i}@example.com`;
+    const recipient = await prisma.recipient.create({ data: { userId: user.id, name: "R", email } });
+    const { id } = await prisma.emailDelivery.create({
+      data: { campaignId: campaign.id, recipientId: recipient.id, email, status: "QUEUED" },
+    });
+    jobs.push({ id, email, recipientId: recipient.id, data: { deliveryId: id, campaignId: campaign.id } });
+  }
+  return {
+    user,
+    jobs,
+    delivery: (index = 0) => prisma.emailDelivery.findUniqueOrThrow({ where: { id: jobs[index]!.id } }),
+    campaign: () => prisma.campaign.findUniqueOrThrow({ where: { id: campaign.id } }),
+  };
+}
+
+function setup() {
+  const send = vi.fn(async ({ idempotencyKey }: EmailMessage) => ({ messageId: `m-${idempotencyKey}` }));
+  return { send, process: createEmailProcessor({ prisma, logger, provider: { name: "fake", idempotencyWindowMs: DAY, send }, sendTimeoutMs: 100, unsubscribeSecret, publicApiUrl: "https://api.example.com" }) };
+}
+
+describe("processing a job", () => {
+  it("sends the email, records it, and completes the campaign only after the last one", async () => {
+    const { send, process } = setup();
+    const { user, jobs, delivery, campaign } = await launched(2);
+    expect(await process(jobs[0]!)).toEqual({ outcome: "accepted", messageId: `m-${jobs[0]!.id}` });
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      to: "r0@example.com",
+      subject: "Hello",
+      text: expect.stringMatching(/^Hi there\n\n--\nUnsubscribe: https:\/\/api\.example\.com\/api\/unsubscribe\?token=/),
+      headers: expect.objectContaining({ "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }),
+      tags: { delivery_id: jobs[0]!.id, user_id: user.id },
+      idempotencyKey: jobs[0]!.id,
+      signal: expect.any(AbortSignal),
+    });
+    expect(await delivery()).toMatchObject({
+      status: "ACCEPTED", attemptCount: 1, providerMessageId: `m-${jobs[0]!.id}`, sentAt: expect.any(Date),
+    });
+    expect(await campaign()).toMatchObject({ status: "PROCESSING", completedAt: null });
+
+    await process(jobs[1]!);
+    expect(await campaign()).toMatchObject({ status: "COMPLETED", completedAt: expect.any(Date) });
+  });
+
+  it("sends once when the same job runs five times at the same moment", async () => {
+    const { send, process } = setup();
+    const { jobs, delivery } = await launched(1);
+    const results = await Promise.all(Array.from({ length: 5 }, () => process(jobs[0]!)));
+    expect(send).toHaveBeenCalledOnce();
+    expect(results.filter((result) => result.outcome === "skipped")).toHaveLength(4);
+    expect((await delivery()).attemptCount).toBe(1);
+  });
+
+  it("completes the campaign when its last deliveries finish at the same time", async () => {
+    const { process } = setup();
+    const { jobs, campaign } = await launched(20);
+    await Promise.all(jobs.map(process));
+    expect((await campaign()).status).toBe("COMPLETED");
+  });
+
+  it("does not send to someone who opted out or was removed after the launch", async () => {
+    const { send, process } = setup();
+    const { user, jobs, delivery, campaign } = await launched(2);
+    await prisma.suppression.create({ data: { userId: user.id, email: jobs[0]!.email, reason: "UNSUBSCRIBED" } });
+    await prisma.recipient.delete({ where: { id: jobs[1]!.recipientId } });
+    for (const [index, job] of jobs.entries()) {
+      expect(await process(job)).toEqual({ outcome: "suppressed" });
+      expect(await delivery(index)).toMatchObject({ status: "SUPPRESSED", sentAt: null });
+    }
+    expect(send).not.toHaveBeenCalled();
+    expect((await campaign()).status).toBe("COMPLETED");
+  });
+
+  it("ignores another user's suppression of the same address", async () => {
+    const { process } = setup();
+    const { jobs } = await launched(1);
+    const bob = await prisma.user.create({ data: { name: "Bob", email: "bob@example.com", passwordHash: "x" } });
+    await prisma.suppression.create({ data: { userId: bob.id, email: jobs[0]!.email, reason: "UNSUBSCRIBED" } });
+    expect((await process(jobs[0]!)).outcome).toBe("accepted");
+  });
+
+  it("records a rejection without retrying, and fails the campaign only if every delivery failed", async () => {
+    const { send, process } = setup();
+    send.mockRejectedValueOnce(new EmailRejectedError("rejected"));
+    const mixed = await launched(2);
+    for (const job of mixed.jobs) await process(job);
+    expect(await mixed.delivery(0)).toMatchObject({
+      status: "FAILED", lastError: "rejected", failedAt: expect.any(Date), sentAt: null,
+    });
+    expect((await mixed.campaign()).status).toBe("COMPLETED");
+
+    await prisma.user.deleteMany();
+    send.mockRejectedValue(new EmailRejectedError("rejected"));
+    const allFailed = await launched(2);
+    for (const job of allFailed.jobs) await process(job);
+    expect((await allFailed.campaign()).status).toBe("FAILED");
+  });
+
+  it("never records FAILED when the email was accepted but saving that failed", async () => {
+    const { send, process } = setup();
+    send.mockResolvedValue({ messageId: "same" }); // The second save breaks a unique index.
+    const { jobs, delivery, campaign } = await launched(2);
+    await process(jobs[0]!);
+    await expect(process(jobs[1]!)).rejects.toMatchObject({ code: "P2002" });
+    expect((await delivery(1)).status).toBe("PROCESSING");
+    expect((await campaign()).status).toBe("PROCESSING");
+  });
+
+  it("skips a job whose delivery is gone and rejects a malformed one", async () => {
+    const { send, process } = setup();
+    expect(await process({ id: 1, data: { deliveryId: "gone", campaignId: "gone" } })).toEqual({
+      outcome: "skipped", reason: "not_found",
+    });
+    await expect(process({ id: 1, data: { deliveryId: 5 } })).rejects.toThrow();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("does not log addresses or email content", async () => {
+    const { process } = setup();
+    const { jobs } = await launched(1);
+    await process(jobs[0]!);
+    const logs = lines.join("\n");
+    expect(logs).toContain(jobs[0]!.id);
+    for (const text of ["r0@example.com", "Hi there"]) expect(logs).not.toContain(text);
+  });
+});
+
+describe("retries", () => {
+  it("retries a temporary error with the same key, and gives up after three attempts", async () => {
+    const { send, process } = setup();
+    send.mockRejectedValue(new Error("busy"));
+    const { jobs, delivery, campaign } = await launched(1);
+    for (const attemptCount of [1, 2]) {
+      await expect(process(jobs[0]!)).rejects.toThrow(RetryLaterError);
+      expect(await delivery()).toMatchObject({ status: "QUEUED", attemptCount, lastError: "busy", failedAt: null });
+      expect((await campaign()).status).toBe("PROCESSING");
+    }
+    expect(await process(jobs[0]!)).toEqual({ outcome: "failed" });
+    expect(await delivery()).toMatchObject({ status: "FAILED", attemptCount: 3 });
+    expect((await campaign()).status).toBe("FAILED");
+    expect(new Set(send.mock.calls.map(([message]) => message.idempotencyKey)).size).toBe(1);
+  });
+
+  it("clears the error when a later attempt works", async () => {
+    const { send, process } = setup();
+    send.mockRejectedValueOnce(new Error("busy"));
+    const { jobs, delivery } = await launched(1);
+    await expect(process(jobs[0]!)).rejects.toThrow();
+    await process(jobs[0]!);
+    expect(await delivery()).toMatchObject({ status: "ACCEPTED", attemptCount: 2, lastError: null });
+  });
+
+  it("stops a send that takes too long and retries it", async () => {
+    const { send, process } = setup();
+    send.mockImplementationOnce(
+      ({ signal }) =>
+        new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))
+    );
+    const { jobs, delivery } = await launched(1);
+    await expect(process(jobs[0]!)).rejects.toThrow(RetryLaterError);
+    expect((await delivery()).status).toBe("QUEUED");
+  });
+
+  it("does not let a slow worker overwrite a newer attempt", async () => {
+    const { send, process } = setup();
+    const { jobs, delivery } = await launched(1);
+    send.mockImplementationOnce(async () => {
+      // Meanwhile the sweep decided this worker was dead, and another one took over.
+      await prisma.emailDelivery.update({ where: { id: jobs[0]!.id }, data: { attemptCount: 2 } });
+      throw new EmailRejectedError("too late");
+    });
+    expect((await process(jobs[0]!)).outcome).toBe("skipped");
+    expect(await delivery()).toMatchObject({ status: "PROCESSING", lastError: null });
+  });
+});
+
+describe("with webhooks", () => {
+  it("does not undo a delivery event that arrived before the worker saved its result", async () => {
+    const { send, process } = setup();
+    const { jobs, delivery } = await launched(1);
+    send.mockImplementationOnce(async () => {
+      await prisma.emailDelivery.update({ where: { id: jobs[0]!.id }, data: { status: "DELIVERED" } });
+      return { messageId: "m1" };
+    });
+    await process(jobs[0]!);
+    expect((await delivery()).status).toBe("DELIVERED");
+  });
+
+  it("uses a new key after the provider accepted an email and then failed to deliver it", async () => {
+    const { send, process } = setup();
+    const { jobs } = await launched(1);
+    const { id } = jobs[0]!;
+    await prisma.emailDelivery.update({ where: { id }, data: { status: "PENDING", providerMessageId: "old" } });
+    await process(jobs[0]!);
+    expect(send.mock.calls[0]![0].idempotencyKey).toBe(`${id}-old`);
+  });
+});
+
+describe("the sweep", () => {
+  const sweepOnce = async (intervalMs: number) => {
+    const sweeper = startSweeper({
+      prisma, queue, logger, intervalMs, stuckAfterMs: 60_000, idempotencyWindowMs: DAY,
+    });
+    await sweeper.stop();
+  };
+
+  it("queues deliveries that were left PENDING, but not brand-new ones", async () => {
+    const { jobs, delivery } = await launched(2);
+    await prisma.emailDelivery.updateMany({ data: { status: "PENDING" } });
+    await prisma.emailDelivery.update({
+      where: { id: jobs[0]!.id },
+      data: { updatedAt: new Date(Date.now() - 120_000) },
+    });
+    await sweepOnce(60_000);
+    expect([(await delivery(0)).status, (await delivery(1)).status]).toEqual(["QUEUED", "PENDING"]);
+    expect((await queue.getWaiting()).map((job) => job.id)).toEqual([jobs[0]!.id]);
+  });
+
+  it("closes a finished campaign that a crash left open, and leaves an unfinished one", async () => {
+    const { jobs, campaign } = await launched(2);
+    const finish = (index: number) =>
+      prisma.emailDelivery.update({ where: { id: jobs[index]!.id }, data: { status: "ACCEPTED" } });
+    await finish(0);
+    await sweepOnce(60_000);
+    expect((await campaign()).status).toBe("QUEUED");
+    await finish(1);
+    await sweepOnce(60_000);
+    expect((await campaign()).status).toBe("COMPLETED");
+  });
+
+  it.each([
+    ["was sent recently", { attemptCount: 1 }, "PENDING"],
+    ["has no attempts left", { attemptCount: 3 }, "UNKNOWN"],
+    ["is older than the provider's memory", { attemptCount: 1, createdAt: ago(2 * DAY) }, "UNKNOWN"],
+  ])("recovers a delivery whose worker died and that %s", async (_name, data, status) => {
+    const { jobs, delivery } = await launched(2);
+    const set = (index: number, updatedAt: Date) =>
+      prisma.emailDelivery.update({
+        where: { id: jobs[index]!.id },
+        data: { ...data, status: "PROCESSING", updatedAt },
+      });
+    await set(0, ago(61_000));
+    await set(1, ago(30_000)); // Probably still being sent.
+    await sweepOnce(30_000);
+    expect([(await delivery(0)).status, (await delivery(1)).status]).toEqual([status, "PROCESSING"]);
+  });
+
+  it("queues a delivery again when Redis lost its job, without duplicating one it still has", async () => {
+    const { jobs, delivery } = await launched(2);
+    await queue.add(jobs[1]!.data, { jobId: jobs[1]!.id });
+    await prisma.emailDelivery.updateMany({ data: { updatedAt: ago(16 * 60_000) } });
+    await sweepOnce(60_000); // Makes them PENDING.
+    await sweepOnce(-1_000); // Queues them, as a later sweep would.
+    expect([(await delivery(0)).status, (await delivery(1)).status]).toEqual(["QUEUED", "QUEUED"]);
+    expect((await queue.getWaiting()).map((job) => job.id).sort()).toEqual(jobs.map((job) => job.id).sort());
+  });
+});
