@@ -51,6 +51,10 @@ export const createCampaignController = (campaigns: CampaignService) => {
     res.status(204).end();
   };
 
+  const sendTest: RequestHandler = async (req, res) => {
+    res.status(202).json(await campaigns.sendTest(getAuth(req).userId, parseId(req.params, "Campaign")));
+  };
+
   const launch: RequestHandler = async (req, res) => {
     res.status(202).json(await campaigns.launch(getAuth(req).userId, parseId(req.params, "Campaign")));
   };
@@ -60,5 +64,17 @@ export const createCampaignController = (campaigns: CampaignService) => {
     res.json(deliveries);
   };
 
-  return { list, create, get, update, remove, listRecipients, addRecipients, removeRecipients, launch, analytics };
+  return {
+    list,
+    create,
+    get,
+    update,
+    remove,
+    listRecipients,
+    addRecipients,
+    removeRecipients,
+    sendTest,
+    launch,
+    analytics,
+  };
 };

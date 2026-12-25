@@ -26,7 +26,7 @@ Fix the first four before opening the app to the public.
 
 1. **Email addresses are not verified.** Anyone can register with any address, and any
    user can send email through the configured provider account.
-2. **Only registration and login have a request limit.** A signed-in user can create
+2. **Only registration, login and test emails have a request limit.** A signed-in user can create
    records and launch campaigns without one. The sending rate is limited.
 3. **The login limit counts per client address,** so an attack from many addresses is
    slowed down less.

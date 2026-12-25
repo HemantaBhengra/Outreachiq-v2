@@ -1,21 +1,34 @@
 import type { Logger } from "@outreachiq/shared/logger";
 import type { CampaignRepository } from "../repositories/campaign.repository";
 import type { RecipientRepository } from "../repositories/recipient.repository";
-import { AppError, notFoundError } from "../utils/errors";
+import type { SuppressionRepository } from "../repositories/suppression.repository";
+import type { UserRepository } from "../repositories/user.repository";
+import { AppError, notFoundError, serviceUnavailable } from "../utils/errors";
 import type { CampaignInput, CampaignListInput, CampaignUpdate } from "../validators/campaign.validator";
 import type { PageInput } from "../validators/common";
 
 interface CampaignServiceOptions {
   campaigns: CampaignRepository;
   recipients: RecipientRepository;
+  users: UserRepository;
+  suppressions: SuppressionRepository;
   logger: Logger;
   /** Puts the saved deliveries of a campaign into the queue. */
   dispatch: (campaignId: string) => void;
+  queueTest: (campaignId: string, userId: string) => Promise<unknown>;
 }
 
 export type CampaignService = ReturnType<typeof createCampaignService>;
 
-export function createCampaignService({ campaigns, recipients, logger, dispatch }: CampaignServiceOptions) {
+export function createCampaignService({
+  campaigns,
+  recipients,
+  users,
+  suppressions,
+  logger,
+  dispatch,
+  queueTest,
+}: CampaignServiceOptions) {
   const get = async (userId: string, id: string) => {
     const campaign = await campaigns.find(userId, id);
     if (!campaign) throw notFoundError("Campaign");
@@ -67,6 +80,21 @@ export function createCampaignService({ campaigns, recipients, logger, dispatch 
     async removeRecipients(userId: string, id: string, recipientIds: string[]) {
       const result = await campaigns.removeRecipients(userId, id, recipientIds);
       if (result === "not_draft") await refuseNotDraft(userId, id);
+    },
+
+    /** Goes only to the author's own address, so it cannot be used to email others. */
+    async sendTest(userId: string, id: string) {
+      const campaign = await get(userId, id);
+      if (campaign.status !== "DRAFT") return refuseNotDraft(userId, id);
+      const user = await users.findById(userId);
+      if (!user) throw notFoundError("User");
+      if (await suppressions.has(userId, user.email)) {
+        throw new AppError(409, "RECIPIENT_SUPPRESSED", "Your own address has opted out of your emails");
+      }
+      await queueTest(id, userId).catch((error: unknown) => {
+        throw serviceUnavailable(error);
+      });
+      return { email: user.email };
     },
 
     async launch(userId: string, id: string) {

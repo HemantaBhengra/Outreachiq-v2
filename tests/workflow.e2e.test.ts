@@ -88,6 +88,31 @@ it("runs the complete workflow", async () => {
     await cell(page, email).waitFor();
   }
 
+  // Import a file. One row is already there and one is wrong.
+  await button(page, "Import CSV").click();
+  const buffer = Buffer.from("First name,Last name,Email\nDi,Fox,di@example.com\nBo,,bo@example.com\nEd,,wrong\n");
+  await page.getByLabel("CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer });
+  await page.getByText("Row 4: The email address is missing or not valid").waitFor();
+  await confirm(page, "Import 2 recipients");
+  await page.getByText("1 recipient added. 1 already in your list, left unchanged.").waitFor();
+  await confirm(page, "Done");
+  await button(page, "Remove di@example.com").click();
+  await confirm(page, "Remove");
+  await cell(page, "di@example.com").waitFor({ state: "detached" });
+
+  // A placeholder goes in at the cursor, and the preview fills it in.
+  await draftCampaign(page, "Personal campaign");
+  await page.getByRole("checkbox", { name: /bo@example.com/ }).check();
+  await confirm(page, "Add 1 recipient");
+  await page.getByRole("link", { name: "Edit", exact: true }).click();
+  await page.getByLabel("Email text").fill("Dear ");
+  await button(page, "Insert {{first_name}}").click();
+  await button(page, "Save draft").click();
+  await page.getByText("Dear Someone").waitFor();
+  await button(page, "Send me a test").click();
+  await page.getByText("Test on its way to ann@example.com").waitFor();
+  await queue.empty();
+
   // Create and launch a campaign. No worker is running yet, so the jobs wait.
   await draftCampaign(page, "First campaign");
   await page.getByLabel("Select everyone on this page").check();

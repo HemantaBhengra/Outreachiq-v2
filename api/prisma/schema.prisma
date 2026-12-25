@@ -100,6 +100,7 @@ model EmailDelivery {
   recipientId       String? /// Null once the recipient is removed
   recipient         Recipient?      @relation(fields: [recipientId], references: [id], onDelete: SetNull)
   email             String /// Copied, so history survives a removed recipient
+  name              String? /// Copied, so every attempt sends the same text. Null in older rows
   status            DeliveryStatus  @default(PENDING)
   attemptCount      Int             @default(0)
   providerMessageId String?         @unique

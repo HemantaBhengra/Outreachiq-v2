@@ -1,10 +1,17 @@
+import { placeholderError } from "@outreachiq/shared/personalize";
 import { z } from "zod";
 import { hasAnyField, idField, lineField, pageFields, textField } from "./common";
 
+const withPlaceholders = (field: z.ZodType<string, string>) =>
+  field.superRefine((value, context) => {
+    const message = placeholderError(value);
+    if (message) context.addIssue({ code: "custom", message });
+  });
+
 export const campaignSchema = z.strictObject({
   name: lineField(100),
-  subject: lineField(200),
-  body: textField(50_000),
+  subject: withPlaceholders(lineField(200)),
+  body: withPlaceholders(textField(50_000)),
 });
 
 export const campaignUpdateSchema = campaignSchema

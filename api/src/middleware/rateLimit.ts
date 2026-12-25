@@ -1,6 +1,7 @@
 import { isIPv6 } from "node:net";
 import type { Redis } from "@outreachiq/shared/redis";
 import type { RequestHandler } from "express";
+import { getAuth } from "./authenticate";
 import { AppError, serviceUnavailable } from "../utils/errors";
 
 /**
@@ -27,15 +28,17 @@ interface RateLimitOptions {
   name: string;
   max: number;
   windowSeconds: number;
+  /** Counts per signed-in user instead of per network address. */
+  perUser?: boolean;
 }
 
 /**
  * Allows `max` requests per client in each fixed window. Counting in Redis
  * keeps the limit correct when several API processes run.
  */
-export function rateLimit({ redis, name, max, windowSeconds }: RateLimitOptions): RequestHandler {
+export function rateLimit({ redis, name, max, windowSeconds, perUser }: RateLimitOptions): RequestHandler {
   return async (req, res, next) => {
-    const key = `rate-limit:${name}:${clientKey(req.ip ?? "unknown")}`;
+    const key = `rate-limit:${name}:${perUser ? getAuth(req).userId : clientKey(req.ip ?? "unknown")}`;
     // One transaction, so a crash cannot leave a counter that never expires.
     // NX sets the expiry only for the first request of a window.
     const results = await redis

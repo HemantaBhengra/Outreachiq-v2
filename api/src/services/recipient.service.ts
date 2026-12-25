@@ -22,6 +22,11 @@ export const createRecipientService = (recipients: RecipientRepository) => ({
     return result;
   },
 
+  async importMany(userId: string, rows: RecipientInput[]) {
+    const added = await recipients.createMany(userId, rows);
+    return { added, skipped: rows.length - added };
+  },
+
   async update(userId: string, id: string, input: RecipientUpdate) {
     const result = await recipients.update(userId, id, input);
     if (result === "duplicate") throw duplicate();

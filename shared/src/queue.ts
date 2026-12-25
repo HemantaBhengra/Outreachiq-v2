@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import Queue from "bull";
 import { Redis } from "ioredis";
 import { z } from "zod";
@@ -12,7 +13,14 @@ export const emailJobSchema = z.object({
   campaignId: z.string().min(1),
 });
 
-export type EmailJob = z.output<typeof emailJobSchema>;
+/** A test of a campaign, sent to its author. */
+export const testEmailJobSchema = z.object({
+  testCampaignId: z.string().min(1),
+  userId: z.string().min(1),
+});
+
+export type TestEmailJob = z.output<typeof testEmailJobSchema>;
+export type EmailJob = z.output<typeof emailJobSchema> | TestEmailJob;
 export type EmailQueue = Queue.Queue<EmailJob>;
 
 /** After this many attempts a delivery becomes FAILED. */
@@ -32,6 +40,9 @@ export const emailJobOptions = (deliveryId: string): Queue.JobOptions => ({
   removeOnComplete: true,
   removeOnFail: true,
 });
+
+/** Someone is waiting for a test, so it goes in front of campaign emails. */
+export const testEmailJobOptions = (): Queue.JobOptions => ({ ...emailJobOptions(randomUUID()), lifo: true });
 
 interface EmailQueueOptions {
   redisUrl: string;

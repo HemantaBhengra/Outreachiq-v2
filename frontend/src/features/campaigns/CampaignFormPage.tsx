@@ -1,3 +1,4 @@
+import { placeholders } from "@outreachiq/shared/personalize";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
 import { Button, buttonClass } from "../../components/Button";
@@ -21,6 +22,15 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
     ({ id }) => navigate(`/campaigns/${id}`)
   );
   const { errors } = form.formState;
+
+  /** Puts a placeholder where the cursor is in the email text. */
+  const insert = (placeholder: string) => {
+    const area = document.querySelector<HTMLTextAreaElement>("textarea[name=body]")!;
+    const { selectionStart, selectionEnd, value } = area;
+    form.setValue("body", value.slice(0, selectionStart) + placeholder + value.slice(selectionEnd), { shouldDirty: true });
+    area.focus();
+    area.setSelectionRange(selectionStart + placeholder.length, selectionStart + placeholder.length);
+  };
   return (
     <div className="max-w-3xl">
       <Card>
@@ -41,6 +51,14 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
             error={errors.body?.message}
             {...form.register("body")}
           />
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-ink-soft">Personalise for each recipient:</span>
+            {placeholders.map((placeholder) => (
+              <Button key={placeholder} variant="secondary" aria-label={`Insert ${placeholder}`} onClick={() => insert(placeholder)}>
+                {placeholder}
+              </Button>
+            ))}
+          </div>
           <div className="flex gap-2">
             <Button type="submit" busy={save.isPending}>
               Save draft

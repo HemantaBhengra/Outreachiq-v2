@@ -70,6 +70,15 @@ export function createRecipientRepository(prisma: PrismaClient) {
       }
     },
 
+    /** Existing contacts keep their name. Returns how many were new. */
+    async createMany(userId: string, rows: RecipientInput[]): Promise<number> {
+      const { count } = await prisma.recipient.createMany({
+        data: rows.map((row) => ({ ...row, userId })),
+        skipDuplicates: true,
+      });
+      return count;
+    },
+
     async update(
       userId: string,
       id: string,

@@ -1,10 +1,12 @@
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
+import { personalize } from "@outreachiq/shared/personalize";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
-import { emailJobSchema, MAX_ATTEMPTS } from "@outreachiq/shared/queue";
+import { emailJobSchema, MAX_ATTEMPTS, testEmailJobSchema } from "@outreachiq/shared/queue";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import { type EmailProvider, EmailRejectedError } from "../providers/emailProvider";
 import { completeFinishedCampaigns } from "../services/campaignCompletion";
 import { addUnsubscribe } from "../services/emailContent";
+import { sendTestEmail, type TestEmailResult } from "./testEmail";
 
 /** Shorter than the shutdown limit, so a stopping worker can finish its sends. */
 const SEND_TIMEOUT_MS = 10_000;
@@ -40,7 +42,16 @@ export function createEmailProcessor({
 }: ProcessorOptions) {
   const unsubscribeTokens = createUnsubscribeTokens(unsubscribeSecret);
 
-  return async (job: { id: string | number; data: unknown }): Promise<EmailResult> => {
+  return async (job: { id: string | number; data: unknown }): Promise<EmailResult | TestEmailResult> => {
+    const test = testEmailJobSchema.safeParse(job.data);
+    if (test.success) {
+      const log = logger.child({ jobId: job.id, campaignId: test.data.testCampaignId });
+      const signal = AbortSignal.timeout(sendTimeoutMs);
+      const result = await sendTestEmail(test.data, { prisma, provider, log, jobId: job.id, signal });
+      log.info("test_email_finished", { ...result });
+      return result;
+    }
+
     const { deliveryId, campaignId } = emailJobSchema.parse(job.data);
     const log = logger.child({ jobId: job.id, deliveryId, campaignId });
 
@@ -60,7 +71,7 @@ export function createEmailProcessor({
     });
     const delivery = await prisma.emailDelivery.findUnique({
       where: { id },
-      include: { campaign: true },
+      include: { campaign: true, recipient: { select: { name: true } } },
     });
     if (!delivery) return { outcome: "skipped", reason: "not_found" };
     if (claim.count === 0) return { outcome: "skipped", reason: "already_handled" };
@@ -75,10 +86,12 @@ export function createEmailProcessor({
     const suppression = await prisma.suppression.findUnique({
       where: { userId_email: { userId: campaign.userId, email: delivery.email } },
     });
-    if (suppression || !delivery.recipientId) {
+    if (suppression || !delivery.recipient) {
       await prisma.emailDelivery.update({ where: { id }, data: { status: "SUPPRESSED" } });
       return { outcome: "suppressed" };
     }
+
+    const person = { name: delivery.name ?? delivery.recipient.name, email: delivery.email };
 
     // The provider already accepted this email once and reported later that it
     // failed. With the old key it would repeat that answer instead of sending.
@@ -89,9 +102,9 @@ export function createEmailProcessor({
     try {
       ({ messageId } = await provider.send({
         to: delivery.email,
-        subject: campaign.subject,
+        subject: personalize(campaign.subject, person),
         ...addUnsubscribe(
-          campaign.body,
+          personalize(campaign.body, person),
           { userId: campaign.userId, email: delivery.email },
           unsubscribeTokens,
           publicApiUrl

@@ -3,8 +3,8 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button, buttonClass } from "../../components/Button";
 import { ConfirmDialog } from "../../components/Dialog";
-import { Notice, QueryState } from "../../components/Feedback";
-import { Card, PageHeader, Stat, Stats } from "../../components/Layout";
+import { ErrorAlert, Notice, QueryState } from "../../components/Feedback";
+import { PageHeader, Stat, Stats } from "../../components/Layout";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useApiMutation } from "../../hooks/useApiMutation";
 import { campaignsApi } from "../../services/campaigns";
@@ -12,6 +12,7 @@ import type { Campaign, LaunchResult } from "../../types/api";
 import { formatDate, formatNumber, plural } from "../../utils/format";
 import { sentCount, waitingCount } from "../../utils/stats";
 import { CampaignRecipients } from "./CampaignRecipients";
+import { EmailPreview } from "./EmailPreview";
 import { isActive, useCampaign } from "./queries";
 
 function CampaignDetails({ campaign }: { campaign: Campaign }) {
@@ -26,6 +27,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
       setConfirm(null);
     }
   );
+  const test = useApiMutation(() => campaignsApi.sendTest(id));
   const remove = useApiMutation(
     () => campaignsApi.remove(id),
     () => navigate("/campaigns", { replace: true })
@@ -43,6 +45,9 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
                 <Link to="edit" className={buttonClass("secondary")}>
                   Edit
                 </Link>
+                <Button variant="secondary" busy={test.isPending} onClick={() => test.mutate(undefined)}>
+                  Send me a test
+                </Button>
                 <Button disabled={recipientCount === 0} onClick={() => setConfirm("launch")}>
                   <Send aria-hidden className="size-4" />
                   Launch
@@ -62,6 +67,8 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
         {campaign.launchedAt && <span>Launched {formatDate(campaign.launchedAt)}</span>}
         {campaign.completedAt && <span>Finished {formatDate(campaign.completedAt)}</span>}
       </div>
+      {draft && test.data && <Notice>Test on its way to {test.data.email}. It can take a minute to arrive.</Notice>}
+      {draft && test.error && <ErrorAlert error={test.error} />}
       {launched && (
         <Notice>
           Launched with {plural(launched.deliveries, "email")}.
@@ -78,18 +85,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           <Stat label="Not sent" value={formatNumber(deliveries.suppressed)} hint="Opted out or removed" />
         </Stats>
       )}
-      <Card title="Email">
-        {/* The email as a letter on the desk. */}
-        <div tabIndex={0} role="region" aria-label="Email preview" className="max-h-[80vh] overflow-y-auto bg-desk px-4 py-6 md:py-10">
-          <article className="mx-auto max-w-2xl border-t-4 border-green bg-white px-6 py-8 font-serif shadow-md md:px-14 md:py-12">
-            <h3 className="text-2xl leading-snug break-words">{campaign.subject}</h3>
-            <p className="mt-6 leading-7 break-words whitespace-pre-wrap">{campaign.body}</p>
-            <p className="mt-10 border-t border-line pt-4 font-sans text-sm text-ink-soft">
-              An unsubscribe link is added here.
-            </p>
-          </article>
-        </div>
-      </Card>
+      <EmailPreview campaign={campaign} />
       <CampaignRecipients campaign={campaign} />
 
       {confirm === "launch" && (

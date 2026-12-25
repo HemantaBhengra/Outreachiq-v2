@@ -15,9 +15,10 @@ import { useListParams } from "../../hooks/useListParams";
 import { recipientsApi } from "../../services/recipients";
 import type { Recipient } from "../../types/api";
 import { formatDate } from "../../utils/format";
+import { ImportDialog } from "./ImportDialog";
 import { RecipientDialog } from "./RecipientDialog";
 
-type OpenDialog = { type: "add" } | { type: "edit" | "remove"; recipient: Recipient };
+type OpenDialog = { type: "add" | "import" } | { type: "edit" | "remove"; recipient: Recipient };
 
 export function RecipientsPage() {
   const { page, get, change } = useListParams();
@@ -48,10 +49,15 @@ export function RecipientsPage() {
       <PageHeader
         title="Recipients"
         actions={
-          <Button onClick={() => setDialog({ type: "add" })}>
-            <Plus aria-hidden className="size-4" />
-            Add recipient
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setDialog({ type: "import" })}>
+              Import CSV
+            </Button>
+            <Button onClick={() => setDialog({ type: "add" })}>
+              <Plus aria-hidden className="size-4" />
+              Add recipient
+            </Button>
+          </>
         }
       />
       <div className="max-w-sm">
@@ -103,7 +109,7 @@ export function RecipientsPage() {
                 </Table>
               ) : (
                 <EmptyState title={search ? "Nobody matches your search" : "No recipients yet"}>
-                  {!search && <p>Add the people you want to email.</p>}
+                  {!search && <p>Add people one at a time, or import a CSV file.</p>}
                 </EmptyState>
               )}
               <Pagination pagination={pagination} onChange={(next) => change("page", String(next))} />
@@ -111,6 +117,7 @@ export function RecipientsPage() {
           )}
         </QueryState>
       </Card>
+      {dialog?.type === "import" && <ImportDialog onClose={close} />}
       {dialog?.type === "add" && <RecipientDialog onClose={close} />}
       {dialog?.type === "edit" && <RecipientDialog recipient={dialog.recipient} onClose={close} />}
       {dialog?.type === "remove" && (

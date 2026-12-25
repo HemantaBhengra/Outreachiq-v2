@@ -16,6 +16,13 @@ export const useCampaigns = (params: { page: number; pageSize?: number; status?:
     refetchInterval: ({ state }) => (state.data?.data.some(isActive) ? POLL_MS : false),
   });
 
+export const useCampaignRecipients = (id: string, page: number) =>
+  useQuery({
+    queryKey: ["campaign-recipients", id, page],
+    queryFn: () => campaignsApi.listRecipients(id, page),
+    placeholderData: keepPreviousData,
+  });
+
 export const useCampaign = (id: string) =>
   useQuery({
     queryKey: ["campaign", id],

@@ -5,6 +5,9 @@ import { emailField, hasAnyField, lineField, pageFields } from "./common";
 // "userId" gets a clear error instead of being silently ignored.
 export const recipientSchema = z.strictObject({ name: lineField(100), email: emailField });
 
+/** A larger file is sent in several requests. */
+export const recipientImportSchema = z.strictObject({ recipients: z.array(recipientSchema).min(1).max(1_000) });
+
 export const recipientUpdateSchema = recipientSchema
   .partial()
   .refine(hasAnyField, "Provide at least one field to change");

@@ -5,6 +5,9 @@ export type SuppressionReason = "UNSUBSCRIBED" | "BOUNCED" | "COMPLAINED";
 export type SuppressionRepository = ReturnType<typeof createSuppressionRepository>;
 
 export const createSuppressionRepository = (prisma: PrismaClient) => ({
+  has: async (userId: string, email: string): Promise<boolean> =>
+    (await prisma.suppression.count({ where: { userId, email } })) > 0,
+
   /** Safe to repeat. An existing entry keeps its first reason. */
   async add(userId: string, email: string, reason: SuppressionReason): Promise<void> {
     try {

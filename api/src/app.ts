@@ -1,7 +1,7 @@
 import { dispatchPending } from "@outreachiq/shared/dispatch";
 import { errorFields, type Logger } from "@outreachiq/shared/logger";
 import type { PrismaClient } from "@outreachiq/shared/prisma";
-import type { EmailQueue } from "@outreachiq/shared/queue";
+import { type EmailQueue, testEmailJobOptions } from "@outreachiq/shared/queue";
 import type { Redis } from "@outreachiq/shared/redis";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
 import cors from "cors";
@@ -37,7 +37,7 @@ export interface AppOptions {
   logger: Logger;
   prisma: PrismaClient;
   redis: Redis;
-  queue: Pick<EmailQueue, "addBulk">;
+  queue: Pick<EmailQueue, "add" | "addBulk">;
 }
 
 /** Builds the app without opening a port, so tests can use it directly. */
@@ -86,10 +86,13 @@ export function createApp({ config, logger, prisma, redis, queue }: AppOptions):
   const campaignService = createCampaignService({
     campaigns,
     recipients,
+    users,
+    suppressions,
     logger,
     dispatch,
+    queueTest: (testCampaignId, userId) => queue.add({ testCampaignId, userId }, testEmailJobOptions()),
   });
-  app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService));
+  app.use("/api/campaigns", authenticate(tokens), campaignRoutes(campaignService, redis));
   const deadLetterService = createDeadLetterService(createDeadLetterRepository(prisma), dispatch);
   app.use("/api/dead-letters", authenticate(tokens), deadLetterRoutes(deadLetterService));
 

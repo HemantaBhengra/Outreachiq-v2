@@ -149,6 +149,62 @@ describe("processing a job", () => {
   });
 });
 
+describe("personal emails", () => {
+  it("sends the same text on every attempt, even if the recipient is renamed in between", async () => {
+    const { send, process } = setup();
+    send.mockRejectedValueOnce(new Error("busy"));
+    const { jobs } = await launched(1);
+    await prisma.campaign.updateMany({ data: { subject: "For {{first_name}}", body: "Dear {{name}} ({{email}})" } });
+    await prisma.emailDelivery.updateMany({ data: { name: "Bo Lee" } });
+    await prisma.recipient.updateMany({ data: { name: "Renamed" } });
+    await expect(process(jobs[0]!)).rejects.toThrow(RetryLaterError);
+    await process(jobs[0]!);
+    const [first, second] = send.mock.calls.map(([message]) => message);
+    expect(first).toMatchObject({ subject: "For Bo", text: expect.stringMatching(/^Dear Bo Lee \(r0@example\.com\)\n/) });
+    expect([second!.subject, second!.text]).toEqual([first!.subject, first!.text]);
+  });
+
+  it("uses the recipient's current name for emails launched before names were saved", async () => {
+    const { send, process } = setup();
+    const { jobs } = await launched(1);
+    await prisma.campaign.updateMany({ data: { body: "Dear {{name}}" } });
+    await process(jobs[0]!);
+    expect(send.mock.calls[0]![0].text).toMatch(/^Dear R\n/);
+  });
+});
+
+describe("test emails", () => {
+  const draft = async () => {
+    const user = await prisma.user.create({ data: { name: "Ann Lee", email: "ann@example.com", passwordHash: "x" } });
+    const { id } = await prisma.campaign.create({ data: { userId: user.id, name: "n", subject: "Hi {{first_name}}", body: "Text" } });
+    return { user, id, job: { id: "job-1", data: { testCampaignId: id, userId: user.id } } };
+  };
+
+  it("sends the campaign to its author and changes nothing else", async () => {
+    const { send, process } = setup();
+    const { id, user, job } = await draft();
+    expect(await process(job)).toEqual({ outcome: "accepted" });
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ to: "ann@example.com", subject: "[Test] Hi Ann", headers: {}, idempotencyKey: "test-job-1" })
+    );
+    expect(send.mock.calls[0]![0].text).not.toContain("/api/unsubscribe");
+    expect(await prisma.emailDelivery.count()).toBe(0);
+    expect((await prisma.campaign.findUniqueOrThrow({ where: { id } })).status).toBe("DRAFT");
+    expect(lines.join("\n")).not.toContain(user.email);
+  });
+
+  it("retries a temporary error, but not a rejection or a deleted campaign", async () => {
+    const { send, process } = setup();
+    const { id, job } = await draft();
+    send.mockRejectedValueOnce(new Error("busy"));
+    await expect(process(job)).rejects.toThrow("busy");
+    send.mockRejectedValueOnce(new EmailRejectedError("rejected"));
+    expect(await process(job)).toEqual({ outcome: "failed" });
+    await prisma.campaign.delete({ where: { id } });
+    expect(await process(job)).toEqual({ outcome: "skipped" });
+  });
+});
+
 describe("retries", () => {
   it("retries a temporary error with the same key, and gives up after three attempts", async () => {
     const { send, process } = setup();

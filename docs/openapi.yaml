@@ -210,6 +210,38 @@ paths:
         "409":
           description: "`RECIPIENT_EXISTS`. You already have a recipient with this email."
           content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+  /api/recipients/import:
+    post:
+      tags: [Recipients]
+      operationId: importRecipients
+      summary: Add many recipients
+      description: |
+        Emails you already have are skipped and keep their name. If any row is
+        invalid, nobody is added.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [recipients]
+              properties:
+                recipients:
+                  { type: array, minItems: 1, maxItems: 1000, items: { $ref: "#/components/schemas/RecipientInput" } }
+      responses:
+        "200":
+          description: Number of recipients added and skipped
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [added, skipped]
+                properties:
+                  added: { type: integer, minimum: 0 }
+                  skipped: { type: integer, minimum: 0 }
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
   /api/recipients/{id}:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -399,6 +431,32 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/NotDraft" }
+  /api/campaigns/{id}/test:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      tags: [Campaigns]
+      operationId: sendTestEmail
+      summary: Send a draft to your own address
+      description: Not counted in the campaign's numbers. Limited to 10 per user every hour.
+      responses:
+        "202":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email]
+                properties: { email: { $ref: "#/components/schemas/Email" } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409":
+          description: "`CAMPAIGN_NOT_DRAFT`, or `RECIPIENT_SUPPRESSED` if you opted out of your own emails"
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: "`SERVICE_UNAVAILABLE`. The queue cannot be reached."
+          content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
   /api/campaigns/{id}/launch:
     parameters:
       - $ref: "#/components/parameters/Id"
@@ -668,6 +726,9 @@ components:
       enum: [DRAFT, QUEUED, PROCESSING, COMPLETED, FAILED]
     CampaignInput:
       type: object
+      description: |
+        The subject and body can contain `{{first_name}}`, `{{name}}` and
+        `{{email}}`. Any other placeholder is refused.
       additionalProperties: false
       required: [name, subject, body]
       properties:

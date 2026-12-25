@@ -15,7 +15,8 @@ with the real SDK against a local fake server, not yet with a real account.
 ## Features
 
 - Accounts with registration, login, logout and private data per user
-- Recipients with search, and draft campaigns that lock when they are launched
+- Recipients with search and CSV import, and draft campaigns that lock when they are launched
+- Personal emails with `{{first_name}}`, `{{name}}` and `{{email}}`, and a test email to yourself
 - Background sending with Bull: retries, rate limit, crash recovery, dead-letter list
 - Unsubscribe links, one-click unsubscribe, and a suppression list
 - Resend support with signed webhooks for delivered, bounced and complained emails

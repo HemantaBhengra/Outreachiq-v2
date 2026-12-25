@@ -15,6 +15,7 @@ export const campaignsApi = {
   update: async (id: string, input: CampaignInput) =>
     (await http.patch<Campaign>(`/campaigns/${id}`, input)).data,
   remove: async (id: string) => void (await http.delete(`/campaigns/${id}`)),
+  sendTest: async (id: string) => (await http.post<{ email: string }>(`/campaigns/${id}/test`)).data,
   launch: async (id: string) => (await http.post<LaunchResult>(`/campaigns/${id}/launch`)).data,
   listRecipients: async (id: string, page: number) =>
     (await http.get<Page<Recipient>>(`/campaigns/${id}/recipients`, { params: { page } })).data,

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { errorMessage, fieldErrors } from "../src/lib/errors";
 import { campaignSchema, registerSchema } from "../src/lib/validation";
 import type { DeliveryStats } from "../src/types/api";
+import { decodeText, parseCsv, readRecipients } from "../src/utils/csv";
 import { formatPercent } from "../src/utils/format";
 import { rates, sentCount, waitingCount } from "../src/utils/stats";
 
@@ -42,6 +43,39 @@ describe("errors", () => {
     expect(fieldErrors(response({ code: "VALIDATION_ERROR", message: "", details }))).toEqual(details);
     expect(fieldErrors(response({ code: "RECIPIENT_SUPPRESSED", message: "", details: { recipientIds: [] } }))).toEqual([]);
   });
+});
+
+describe("CSV files", () => {
+  it("reads quotes, line breaks in quotes, Windows line ends and other separators", () => {
+    expect(parseCsv('\uFEFFa,b\r\n"x, ""y""","1\n2"\r\n')).toEqual([["a", "b"], ['x, "y"', "1\n2"]]);
+    expect(parseCsv("a;b\n1;2")).toEqual([["a", "b"], ["1", "2"]]);
+    expect(parseCsv("a\tb\n\t2")).toEqual([["a", "b"], ["", "2"]]);
+  });
+
+  it("finds the columns, joins first and last names, and reports bad rows by their number", () => {
+    const text = "Company,First_Name,Last Name,E-mail\nX,Bo,Lee,bo@example.com\n\nX,Cy,,nope\nX,,,di@example.com\nX,Bo,Again,BO@example.com";
+    expect(readRecipients(text)).toEqual({
+      recipients: [{ name: "Bo Lee", email: "bo@example.com" }],
+      problems: [
+        { row: 4, message: expect.stringContaining("email") },
+        { row: 5, message: expect.stringContaining("name") },
+      ],
+      repeated: 1,
+    });
+    expect(readRecipients("a,b\n1,2")).toBeNull();
+    expect(readRecipients("")).toBeNull();
+  });
+
+  it("reads files that Excel saved in the Windows encoding", () => {
+    expect(decodeText(new Uint8Array([0x5a, 0x6f, 0xeb]).buffer)).toBe("Zoë");
+    expect(decodeText(new TextEncoder().encode("Zoë").buffer as ArrayBuffer)).toBe("Zoë");
+  });
+});
+
+it("refuses a mistyped placeholder before the form is sent", () => {
+  const campaign = { name: "a", subject: "Hi {{first_name}}", body: "b" };
+  expect(campaignSchema.safeParse(campaign).success).toBe(true);
+  expect(campaignSchema.safeParse({ ...campaign, body: "{{frist_name}}" }).success).toBe(false);
 });
 
 it("checks forms with the API's limits", () => {

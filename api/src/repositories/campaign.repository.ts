@@ -147,9 +147,9 @@ export function createCampaignRepository(prisma: PrismaClient) {
             const recipients = await tx.campaignRecipient.count({ where: { campaignId: id } });
             // Copied inside PostgreSQL, so a large campaign is never loaded into memory.
             const deliveries = await tx.$executeRaw`
-              INSERT INTO "EmailDelivery" ("id", "campaignId", "recipientId", "email", "createdAt", "updatedAt")
+              INSERT INTO "EmailDelivery" ("id", "campaignId", "recipientId", "email", "name", "createdAt", "updatedAt")
               SELECT replace(gen_random_uuid()::text, '-', ''), member."campaignId", recipient."id",
-                     recipient."email", now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
+                     recipient."email", recipient."name", now() AT TIME ZONE 'UTC', now() AT TIME ZONE 'UTC'
               FROM "CampaignRecipient" member
               JOIN "Recipient" recipient ON recipient."id" = member."recipientId"
               WHERE member."campaignId" = ${id}

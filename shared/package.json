@@ -11,6 +11,7 @@
     "./redis": "./src/redis.ts",
     "./shutdown": "./src/shutdown.ts",
     "./queue": "./src/queue.ts",
+    "./personalize": "./src/personalize.ts",
     "./dispatch": "./src/dispatch.ts",
     "./unsubscribe": "./src/unsubscribe.ts"
   },

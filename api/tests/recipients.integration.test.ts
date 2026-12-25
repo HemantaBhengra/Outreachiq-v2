@@ -93,6 +93,34 @@ describe("recipients", () => {
     expect((await ann.post("/recipients", body)).status).toBe(400);
   });
 
+  it("imports many at once, skipping duplicates without changing them", async () => {
+    const ann = await signIn("ann@example.com");
+    const bob = await signIn("bob@example.com");
+    await bob.addRecipient("new");
+    await ann.addRecipient("old");
+    const result = await ann.post("/recipients/import", {
+      recipients: [
+        { name: "Changed", email: "OLD@example.com" },
+        { name: "New", email: "New@example.com" },
+        { name: "Again", email: "new@example.com" },
+      ],
+    });
+    expect([result.status, result.body]).toEqual([200, { added: 1, skipped: 2 }]);
+    const { data } = (await ann.get("/recipients")).body;
+    expect(data.map((row: { name: string; email: string }) => [row.name, row.email]).sort()).toEqual([
+      ["New", "new@example.com"], ["old", "old@example.com"],
+    ]);
+  });
+
+  it("imports nothing when a row is invalid or there are too many", async () => {
+    const ann = await signIn();
+    const row = (i: number) => ({ name: "R", email: `r${i}@example.com` });
+    for (const recipients of [[], [row(1), { name: "R", email: "bad" }], Array.from({ length: 1_001 }, (_, i) => row(i))]) {
+      expect((await ann.post("/recipients/import", { recipients })).status).toBe(400);
+    }
+    expect(await prisma.recipient.count()).toBe(0);
+  });
+
   it("rejects an empty update and bad paging, and treats an impossible ID as missing", async () => {
     const ann = await signIn();
     const id = await ann.addRecipient("bo");

@@ -1,4 +1,3 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "../../components/Button";
 import { EmptyState, ErrorAlert, Notice, QueryState } from "../../components/Feedback";
@@ -11,17 +10,14 @@ import { campaignsApi } from "../../services/campaigns";
 import type { Campaign } from "../../types/api";
 import { plural } from "../../utils/format";
 import { AddRecipientsDialog } from "./AddRecipientsDialog";
+import { useCampaignRecipients } from "./queries";
 
 export function CampaignRecipients({ campaign: { id, status } }: { campaign: Campaign }) {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState<number | null>(null);
   const editable = status === "DRAFT";
-  const query = useQuery({
-    queryKey: ["campaign-recipients", id, page],
-    queryFn: () => campaignsApi.listRecipients(id, page),
-    placeholderData: keepPreviousData,
-  });
+  const query = useCampaignRecipients(id, page);
   const remove = useApiMutation((recipientId: string) => campaignsApi.removeRecipient(id, recipientId));
 
   return (
