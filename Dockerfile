@@ -1,6 +1,8 @@
 # One file for all images, because the packages share one lockfile.
 #   docker build --target api -t outreachiq-api .
 # Targets: api, worker, migrate, web
+# Hosts that cannot choose a target, such as Railway, set the SERVICE variable to one.
+ARG SERVICE=web
 
 FROM node:24-bookworm-slim AS base
 WORKDIR /app
@@ -13,14 +15,13 @@ COPY frontend/package.json frontend/
 # Everything, including build tools. Nothing from here runs in production
 # except the migration job.
 FROM base AS build
-RUN --mount=type=cache,target=/root/.npm npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run db:generate
 
 FROM base AS runtime
 ENV NODE_ENV=production
-RUN --mount=type=cache,target=/root/.npm \
-  npm ci --omit=dev --workspace shared --workspace api --workspace workers --no-audit --no-fund
+RUN npm ci --omit=dev --workspace shared --workspace api --workspace workers --no-audit --no-fund
 COPY tsconfig.base.json ./
 COPY --from=build /app/shared shared
 USER node
@@ -57,3 +58,6 @@ ENV API_ORIGIN=$VITE_API_URL
 COPY frontend/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=web-build /app/frontend/dist /usr/share/nginx/html
 EXPOSE 8080
+
+# Last, so it is what a build without --target produces.
+FROM ${SERVICE} AS selected
