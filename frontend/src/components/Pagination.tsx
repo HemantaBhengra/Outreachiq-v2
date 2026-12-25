@@ -13,7 +13,7 @@ export function Pagination({ pagination: { page, pageSize, total }, onChange }: 
   return (
     <nav
       aria-label="Pages"
-      className="flex items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-sm"
+      className="flex items-center justify-between gap-3 border-t border-line px-5 py-3 text-sm"
     >
       <span>
         Page {formatNumber(page)} of {formatNumber(pages)}

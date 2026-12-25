@@ -22,34 +22,36 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
   );
   const { errors } = form.formState;
   return (
-    <Card>
-      <form
-        noValidate
-        className="space-y-4 p-4"
-        onSubmit={form.handleSubmit((values) =>
-          save.mutate(values, { onError: (error) => applyFieldErrors(error, form.setError) })
-        )}
-      >
-        {save.error && <ErrorAlert error={save.error} />}
-        <Field label="Campaign name" hint="Only you see this" error={errors.name?.message} {...form.register("name")} />
-        <Field label="Email subject" error={errors.subject?.message} {...form.register("subject")} />
-        <Field
-          multiline
-          label="Email text"
-          hint="Plain text. An unsubscribe link is added at the end."
-          error={errors.body?.message}
-          {...form.register("body")}
-        />
-        <div className="flex gap-2">
-          <Button type="submit" busy={save.isPending}>
-            Save draft
-          </Button>
-          <Link to={campaign ? `/campaigns/${campaign.id}` : "/campaigns"} className={buttonClass("secondary")}>
-            Cancel
-          </Link>
-        </div>
-      </form>
-    </Card>
+    <div className="max-w-3xl">
+      <Card>
+        <form
+          noValidate
+          className="space-y-5 p-5 md:p-8"
+          onSubmit={form.handleSubmit((values) =>
+            save.mutate(values, { onError: (error) => applyFieldErrors(error, form.setError) })
+          )}
+        >
+          {save.error && <ErrorAlert error={save.error} />}
+          <Field label="Campaign name" hint="Only you see this" error={errors.name?.message} {...form.register("name")} />
+          <Field label="Email subject" error={errors.subject?.message} {...form.register("subject")} />
+          <Field
+            multiline
+            label="Email text"
+            hint="Plain text. An unsubscribe link is added at the end."
+            error={errors.body?.message}
+            {...form.register("body")}
+          />
+          <div className="flex gap-2">
+            <Button type="submit" busy={save.isPending}>
+              Save draft
+            </Button>
+            <Link to={campaign ? `/campaigns/${campaign.id}` : "/campaigns"} className={buttonClass("secondary")}>
+              Cancel
+            </Link>
+          </div>
+        </form>
+      </Card>
+    </div>
   );
 }
 

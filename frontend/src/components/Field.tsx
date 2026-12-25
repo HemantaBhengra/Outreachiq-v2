@@ -1,7 +1,7 @@
 import { type ComponentProps, useId } from "react";
 
 export const inputClass =
-  "w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm aria-invalid:border-red-600";
+  "w-full rounded-sm border border-line-strong bg-white px-3 py-2 text-sm aria-invalid:border-seal";
 
 type FieldProps = { label: string; error?: string; hint?: string } & (
   | ({ multiline?: false } & ComponentProps<"input">)
@@ -24,12 +24,17 @@ export function Field({ label, error, hint, ...props }: FieldProps) {
         {label}
       </label>
       {multiline ? (
-        <textarea rows={10} {...(rest as ComponentProps<"textarea">)} {...shared} />
+        <textarea
+          rows={14}
+          {...(rest as ComponentProps<"textarea">)}
+          {...shared}
+          className={`${inputClass} font-serif leading-7`}
+        />
       ) : (
         <input {...(rest as ComponentProps<"input">)} {...shared} />
       )}
       {(error || hint) && (
-        <p id={`${id}-note`} className={`text-sm ${error ? "text-red-700" : "text-slate-600"}`}>
+        <p id={`${id}-note`} className={`text-sm ${error ? "text-seal" : "text-ink-soft"}`}>
           {error ?? hint}
         </p>
       )}

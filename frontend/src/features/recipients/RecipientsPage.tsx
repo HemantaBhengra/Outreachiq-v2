@@ -78,16 +78,16 @@ export function RecipientsPage() {
                       </td>
                       <td className="whitespace-nowrap">{formatDate(recipient.createdAt)}</td>
                       <td>
-                        <span className="flex justify-end gap-2">
+                        <span className="flex justify-end">
                           <Button
-                            variant="secondary"
+                            variant="quiet"
                             aria-label={`Edit ${recipient.email}`}
                             onClick={() => setDialog({ type: "edit", recipient })}
                           >
                             Edit
                           </Button>
                           <Button
-                            variant="secondary"
+                            variant="quiet"
                             aria-label={`Remove ${recipient.email}`}
                             onClick={() => {
                               remove.reset();

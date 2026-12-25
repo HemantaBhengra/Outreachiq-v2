@@ -76,8 +76,8 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
             );
           }
           return (
-            <div className="rounded-md border border-slate-200">
-              <label className="flex items-center gap-3 border-b border-slate-200 px-3 py-2 text-sm font-medium">
+            <div className="rounded-sm border border-line">
+              <label className="flex items-center gap-3 border-b border-line px-3 py-2 text-sm font-medium">
                 <input
                   type="checkbox"
                   disabled={available.length === 0}
@@ -86,7 +86,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
                 />
                 Select everyone on this page
               </label>
-              <ul className="max-h-64 divide-y divide-slate-100 overflow-y-auto">
+              <ul className="max-h-64 divide-y divide-line overflow-y-auto">
                 {data.map((recipient) => (
                   <li key={recipient.id}>
                     <label className="flex items-center gap-3 px-3 py-2 text-sm">
@@ -98,7 +98,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
                       />
                       <span className="min-w-0 grow">
                         <span className="block truncate">{recipient.name}</span>
-                        <span className="block truncate text-slate-600">{recipient.email}</span>
+                        <span className="block truncate text-ink-soft">{recipient.email}</span>
                       </span>
                       {recipient.status === "SUPPRESSED" && <StatusBadge status="SUPPRESSED" />}
                     </label>
@@ -111,7 +111,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
         }}
       </QueryState>
       {selected.size > MAX_SELECTED && (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className="text-sm text-seal">
           Add at most {plural(MAX_SELECTED, "recipient")} at a time.
         </p>
       )}

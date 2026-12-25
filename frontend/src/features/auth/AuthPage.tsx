@@ -12,14 +12,29 @@ import { authApi } from "../../services/auth";
 import type { Session } from "../../types/api";
 
 const AuthLayout = ({ title, children }: { title: string; children: ReactNode }) => (
-  <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-4">
+  <div className="grid min-h-screen grid-rows-[auto_1fr] bg-white lg:grid-cols-2 lg:grid-rows-1">
     <title>{`${title} – OutreachIQ`}</title>
-    <p className="text-center text-lg font-semibold text-blue-700">OutreachIQ</p>
-    <div className="space-y-4 rounded-lg border border-slate-200 bg-white p-6">
-      <h1 className="text-xl font-semibold">{title}</h1>
-      {children}
+    {/* The back of an envelope: the name on the flap, the message on the pocket. */}
+    <div className="relative flex flex-col items-center justify-between bg-green p-5 text-center text-white lg:py-[14vh]">
+      <svg
+        aria-hidden
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        className="absolute inset-0 hidden size-full lg:block"
+      >
+        <path d="M0 100 50 50 100 100Z" className="fill-green-dark/40" />
+        <path d="M0 0 50 54 100 0Z" className="fill-green-dark" />
+      </svg>
+      <p className="relative font-serif text-2xl lg:text-5xl">OutreachIQ</p>
+      <p className="relative hidden max-w-xs text-balance font-serif text-xl leading-relaxed lg:block">
+        Write one email, send it to your whole list, and see who received it.
+      </p>
     </div>
-  </main>
+    <main className="mx-auto w-full max-w-md space-y-6 self-center px-6 py-10">
+      <h1 className="font-serif text-3xl">{title}</h1>
+      {children}
+    </main>
+  </div>
 );
 
 /** Saving the token re-renders the router, which then opens the private pages. */

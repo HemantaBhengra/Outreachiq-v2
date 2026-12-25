@@ -4,22 +4,22 @@ import type { CampaignStatus, DeadLetter, Recipient } from "../types/api";
 type Status = CampaignStatus | Recipient["status"] | DeadLetter["status"];
 
 const badges: Record<Status, [label: string, icon: LucideIcon, color: string]> = {
-  DRAFT: ["Draft", PencilLine, "bg-slate-100 text-slate-800"],
-  QUEUED: ["Queued", Clock, "bg-blue-50 text-blue-900"],
-  PROCESSING: ["Sending", Send, "bg-blue-50 text-blue-900"],
-  COMPLETED: ["Completed", CircleCheck, "bg-green-50 text-green-900"],
-  FAILED: ["Failed", CircleX, "bg-red-50 text-red-900"],
-  UNKNOWN: ["Unknown", CircleHelp, "bg-amber-50 text-amber-900"],
-  SUBSCRIBED: ["Subscribed", CircleCheck, "bg-green-50 text-green-900"],
-  SUPPRESSED: ["Opted out", Ban, "bg-slate-100 text-slate-800"],
+  DRAFT: ["Draft", PencilLine, "text-ink-soft"],
+  QUEUED: ["Queued", Clock, "text-ink"],
+  PROCESSING: ["Sending", Send, "text-ink"],
+  COMPLETED: ["Completed", CircleCheck, "text-green"],
+  FAILED: ["Failed", CircleX, "text-seal"],
+  UNKNOWN: ["Unknown", CircleHelp, "text-amber-800"],
+  SUBSCRIBED: ["Subscribed", CircleCheck, "text-green"],
+  SUPPRESSED: ["Opted out", Ban, "text-ink-soft"],
 };
 
 /** Text and icon carry the meaning; color only supports it. */
 export function StatusBadge({ status }: { status: Status }) {
   const [label, Icon, color] = badges[status];
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${color}`}>
-      <Icon aria-hidden className="size-3.5" />
+    <span className={`inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap ${color}`}>
+      <Icon aria-hidden className="size-4" />
       {label}
     </span>
   );

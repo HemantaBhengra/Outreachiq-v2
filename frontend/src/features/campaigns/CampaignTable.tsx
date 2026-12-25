@@ -6,7 +6,11 @@ import { formatDate, formatNumber } from "../../utils/format";
 import { sentCount } from "../../utils/stats";
 
 export const CampaignTable = ({ campaigns }: { campaigns: CampaignSummary[] }) => (
-  <Table label="Campaigns" columns={["Name", "Status", "Recipients", "Sent", "Failed", "Created"]}>
+  <Table
+    label="Campaigns"
+    columns={["Name", "Status", "Recipients", "Sent", "Failed", "Created"]}
+    numeric={["Recipients", "Sent", "Failed"]}
+  >
     {campaigns.map((campaign) => (
       <tr key={campaign.id}>
         <td className="max-w-64 truncate font-medium">
@@ -17,9 +21,9 @@ export const CampaignTable = ({ campaigns }: { campaigns: CampaignSummary[] }) =
         <td>
           <StatusBadge status={campaign.status} />
         </td>
-        <td className="tabular-nums">{formatNumber(campaign.recipientCount)}</td>
-        <td className="tabular-nums">{formatNumber(sentCount(campaign.deliveries))}</td>
-        <td className="tabular-nums">{formatNumber(campaign.deliveries.failed)}</td>
+        <td className="num">{formatNumber(campaign.recipientCount)}</td>
+        <td className="num">{formatNumber(sentCount(campaign.deliveries))}</td>
+        <td className="num">{formatNumber(campaign.deliveries.failed)}</td>
         <td className="whitespace-nowrap">{formatDate(campaign.createdAt)}</td>
       </tr>
     ))}

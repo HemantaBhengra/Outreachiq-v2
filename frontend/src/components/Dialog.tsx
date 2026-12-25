@@ -28,9 +28,9 @@ export function Dialog({ title, onClose, children }: DialogProps) {
         event.preventDefault();
         onClose();
       }}
-      className="m-auto w-full max-w-lg space-y-4 rounded-lg p-5 text-slate-900 shadow-xl backdrop:bg-slate-900/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg space-y-4 rounded-sm border-t-4 border-green p-6 text-ink shadow-xl backdrop:bg-green-dark/50"
     >
-      <h2 id={titleId} className="text-lg font-semibold">
+      <h2 id={titleId} className="font-serif text-xl">
         {title}
       </h2>
       {children}
@@ -47,7 +47,7 @@ interface ConfirmDialogProps extends DialogProps {
 
 export const ConfirmDialog = ({ confirmLabel, danger, mutation, onConfirm, children, ...dialog }: ConfirmDialogProps) => (
   <Dialog {...dialog}>
-    <div className="text-sm text-slate-700">{children}</div>
+    <div className="text-sm text-ink-soft">{children}</div>
     {mutation.error ? <ErrorAlert error={mutation.error} /> : null}
     <div className="flex justify-end gap-2">
       <Button variant="secondary" onClick={dialog.onClose}>

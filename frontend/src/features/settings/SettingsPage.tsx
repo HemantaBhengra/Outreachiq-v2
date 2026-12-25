@@ -16,7 +16,7 @@ function AccountForm({ user }: { user: User }) {
   return (
     <form
       noValidate
-      className="max-w-md space-y-4 p-4"
+      className="max-w-md space-y-4 p-5"
       onSubmit={form.handleSubmit((values) =>
         save.mutate(values, { onError: (error) => applyFieldErrors(error, form.setError) })
       )}
@@ -26,11 +26,11 @@ function AccountForm({ user }: { user: User }) {
       <Field label="Name" autoComplete="name" error={form.formState.errors.name?.message} {...form.register("name")} />
       <dl className="space-y-2 text-sm">
         <div>
-          <dt className="text-slate-600">Email</dt>
+          <dt className="text-ink-soft">Email</dt>
           <dd>{user.email}</dd>
         </div>
         <div>
-          <dt className="text-slate-600">Member since</dt>
+          <dt className="text-ink-soft">Member since</dt>
           <dd>{formatDate(user.createdAt)}</dd>
         </div>
       </dl>
@@ -50,7 +50,7 @@ export function SettingsPage() {
         <QueryState query={me}>{(user) => <AccountForm user={user} />}</QueryState>
       </Card>
       <Card title="Email sending">
-        <p className="p-4 text-sm text-slate-700">
+        <p className="max-w-prose p-5 text-sm leading-6 text-ink-soft">
           The email provider, sender address and sending speed are set on the server, in the worker's environment
           variables. By default emails are simulated and nobody receives them. API keys are never shown here.
         </p>

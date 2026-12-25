@@ -1,19 +1,33 @@
 import type { ReactNode } from "react";
 
+interface TableProps {
+  label: string;
+  columns: string[];
+  /** Columns of numbers. Their cells need the class "num". */
+  numeric?: string[];
+  children: ReactNode;
+}
+
 /** Scrolls sideways on small screens instead of widening the page. */
-export const Table = ({ label, columns, children }: { label: string; columns: string[]; children: ReactNode }) => (
+export const Table = ({ label, columns, numeric = [], children }: TableProps) => (
   <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={label}>
     <table className="w-full text-left text-sm">
-      <thead className="border-b border-slate-200 text-slate-600">
+      <thead className="border-b border-line-strong text-ink-soft">
         <tr>
           {columns.map((column) => (
-            <th key={column} scope="col" className="px-4 py-2 font-medium whitespace-nowrap">
+            <th
+              key={column}
+              scope="col"
+              className={`px-5 py-2.5 font-medium whitespace-nowrap ${numeric.includes(column) ? "text-right" : ""}`}
+            >
               {column === "Actions" ? <span className="sr-only">Actions</span> : column}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody className="divide-y divide-slate-100 [&_td]:px-4 [&_td]:py-2.5">{children}</tbody>
+      <tbody className="divide-y divide-line [&_.num]:text-right [&_.num]:tabular-nums [&_td]:px-5 [&_td]:py-3">
+        {children}
+      </tbody>
     </table>
   </div>
 );

@@ -35,7 +35,7 @@ export function FailedEmailsPage() {
                   <p>Emails appear here when every attempt has failed.</p>
                 </EmptyState>
               ) : (
-                <Table label="Failed emails" columns={["Recipient", "Campaign", "Status", "Attempts", "Reason", "When", "Actions"]}>
+                <Table label="Failed emails" columns={["Recipient", "Campaign", "Status", "Attempts", "Reason", "When", "Actions"]} numeric={["Attempts"]}>
                   {data.map((letter) => (
                     <tr key={letter.id}>
                       <td>{letter.recipientEmail}</td>
@@ -47,12 +47,12 @@ export function FailedEmailsPage() {
                       <td>
                         <StatusBadge status={letter.status} />
                       </td>
-                      <td>{letter.attemptCount}</td>
+                      <td className="num">{letter.attemptCount}</td>
                       <td className="min-w-48">{letter.lastError}</td>
                       <td className="whitespace-nowrap">{formatDate(letter.failedAt)}</td>
                       <td>
                         <Button
-                          variant="secondary"
+                          variant="quiet"
                           aria-label={`Retry ${letter.recipientEmail}`}
                           onClick={() => {
                             retry.reset();

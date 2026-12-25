@@ -1,16 +1,37 @@
 @import "tailwindcss";
+@import "@fontsource-variable/libre-franklin";
+@import "@fontsource/libre-caslon-text/400.css";
+
+@theme {
+  --font-sans: "Libre Franklin Variable", "Franklin Gothic Medium", Arial, sans-serif;
+  --font-serif: "Libre Caslon Text", Georgia, serif;
+
+  --color-ink: #1b2621;
+  --color-ink-soft: #4a5a53;
+  --color-desk: #eef1ef;
+  --color-line: #d3dad6;
+  --color-line-strong: #7b8b83;
+  --color-green: #1f4a3d;
+  --color-green-dark: #143329;
+  /* Only for failures and for actions that delete something. */
+  --color-seal: #8c2536;
+  --color-seal-dark: #6d1a29;
+}
 
 @layer base {
   body {
-    @apply bg-slate-50 text-slate-900;
+    @apply bg-desk text-ink;
   }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-blue-700;
+    @apply outline-2 outline-offset-2 outline-green;
+  }
+  input[type="checkbox"] {
+    @apply size-4 accent-green;
   }
 }
 
 @layer components {
   .link {
-    @apply text-blue-700 underline underline-offset-2 hover:text-blue-900;
+    @apply text-green underline decoration-line-strong underline-offset-3 hover:decoration-green;
   }
 }

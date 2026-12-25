@@ -1,11 +1,15 @@
 import type { ButtonHTMLAttributes } from "react";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center justify-center gap-2 rounded-sm px-4 py-2 text-sm font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50";
 const variants = {
-  primary: "bg-blue-700 text-white hover:bg-blue-800",
-  secondary: "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50",
-  danger: "bg-red-700 text-white hover:bg-red-800",
+  primary: "bg-green text-white hover:bg-green-dark",
+  secondary: "border border-line-strong bg-white text-ink hover:bg-desk",
+  danger: "bg-seal text-white hover:bg-seal-dark",
+  /** For actions repeated in every table row. */
+  quiet: "-my-2 last:-mr-4 text-green underline decoration-line-strong underline-offset-3 hover:decoration-green",
+  /** On the dark green menu. */
+  inverse: "border border-white/40 text-white outline-white hover:bg-white/10",
 };
 
 /** For links that look like buttons. */

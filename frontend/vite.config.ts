@@ -6,6 +6,8 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Read the root .env. Vite exposes only variables that start with VITE_.
   envDir: "..",
+  // The Content-Security-Policy refuses fonts that are inlined as data: URLs.
+  build: { assetsInlineLimit: 0 },
   // A different port would not match CORS_ORIGINS, so fail instead of moving.
   server: { port: 5173, strictPort: true },
 });

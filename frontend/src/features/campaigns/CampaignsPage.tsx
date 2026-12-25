@@ -37,7 +37,7 @@ export function CampaignsPage() {
         <select
           value={status ?? ""}
           onChange={(event) => change("status", event.target.value)}
-          className="rounded-md border border-slate-300 bg-white px-3 py-2"
+          className="rounded-sm border border-line-strong bg-white px-3 py-2"
         >
           <option value="">All</option>
           {Object.entries(filters).map(([value, label]) => (

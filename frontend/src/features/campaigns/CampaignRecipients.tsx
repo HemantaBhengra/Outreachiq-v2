@@ -52,7 +52,7 @@ export function CampaignRecipients({ campaign: { id, status } }: { campaign: Cam
                     {editable && (
                       <td className="text-right">
                         <Button
-                          variant="secondary"
+                          variant="quiet"
                           busy={remove.isPending && remove.variables === recipient.id}
                           aria-label={`Remove ${recipient.email} from this campaign`}
                           onClick={() => remove.mutate(recipient.id)}

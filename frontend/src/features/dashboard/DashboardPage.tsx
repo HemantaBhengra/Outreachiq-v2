@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { buttonClass } from "../../components/Button";
 import { EmptyState, QueryState } from "../../components/Feedback";
-import { Card, PageHeader, StatTile } from "../../components/Layout";
+import { Card, PageHeader, Stat, Stats } from "../../components/Layout";
 import { deliveriesApi } from "../../services/deliveries";
 import { formatNumber, plural } from "../../utils/format";
 import { sentCount, waitingCount } from "../../utils/stats";
@@ -31,15 +31,15 @@ export function DashboardPage() {
           const attention = deliveries.failed + deliveries.unknown;
           return (
             <>
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                <StatTile label="Campaigns" value={formatNumber(campaigns)} />
-                <StatTile label="Recipients" value={formatNumber(recipients)} />
-                <StatTile label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
-                <StatTile label="Waiting" value={formatNumber(waitingCount(deliveries))} />
-                <StatTile label="Failed" value={formatNumber(deliveries.failed)} />
-              </dl>
+              <Stats columns={5}>
+                <Stat label="Campaigns" value={formatNumber(campaigns)} />
+                <Stat label="Recipients" value={formatNumber(recipients)} />
+                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+                <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
+                <Stat label="Failed" value={formatNumber(deliveries.failed)} />
+              </Stats>
               {attention > 0 && (
-                <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-950">
+                <p className="rounded-sm border border-seal bg-white px-5 py-3 text-sm">
                   {plural(attention, "email needs", "emails need")} your attention.{" "}
                   <Link to="/failed" className="link">
                     Review failed emails

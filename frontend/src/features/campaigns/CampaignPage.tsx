@@ -1,10 +1,10 @@
-import { Rocket } from "lucide-react";
+import { Send } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button, buttonClass } from "../../components/Button";
 import { ConfirmDialog } from "../../components/Dialog";
 import { Notice, QueryState } from "../../components/Feedback";
-import { Card, PageHeader, StatTile } from "../../components/Layout";
+import { Card, PageHeader, Stat, Stats } from "../../components/Layout";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useApiMutation } from "../../hooks/useApiMutation";
 import { campaignsApi } from "../../services/campaigns";
@@ -44,7 +44,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
                   Edit
                 </Link>
                 <Button disabled={recipientCount === 0} onClick={() => setConfirm("launch")}>
-                  <Rocket aria-hidden className="size-4" />
+                  <Send aria-hidden className="size-4" />
                   Launch
                 </Button>
               </>
@@ -57,7 +57,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           </>
         }
       />
-      <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600">
+      <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
         <StatusBadge status={status} />
         {campaign.launchedAt && <span>Launched {formatDate(campaign.launchedAt)}</span>}
         {campaign.completedAt && <span>Finished {formatDate(campaign.completedAt)}</span>}
@@ -69,21 +69,25 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
         </Notice>
       )}
       {!draft && (
-        <dl aria-live="polite" className="grid grid-cols-2 gap-3 lg:grid-cols-6">
-          <StatTile label="Waiting" value={formatNumber(waitingCount(deliveries))} />
-          <StatTile label="Sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
-          <StatTile label="Delivered" value={formatNumber(deliveries.delivered)} hint="Confirmed by the provider" />
-          <StatTile label="Bounced" value={formatNumber(deliveries.bounced)} />
-          <StatTile label="Failed" value={formatNumber(deliveries.failed + deliveries.unknown)} hint="Including unknown results" />
-          <StatTile label="Not sent" value={formatNumber(deliveries.suppressed)} hint="Opted out or removed" />
-        </dl>
+        <Stats columns={6} live>
+          <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
+          <Stat label="Sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+          <Stat label="Delivered" value={formatNumber(deliveries.delivered)} hint="Confirmed by the provider" />
+          <Stat label="Bounced" value={formatNumber(deliveries.bounced)} />
+          <Stat label="Failed" value={formatNumber(deliveries.failed + deliveries.unknown)} hint="Including unknown results" />
+          <Stat label="Not sent" value={formatNumber(deliveries.suppressed)} hint="Opted out or removed" />
+        </Stats>
       )}
       <Card title="Email">
-        <div className="space-y-3 p-4 text-sm">
-          <p>
-            <span className="text-slate-600">Subject:</span> <strong>{campaign.subject}</strong>
-          </p>
-          <p className="max-h-80 overflow-y-auto break-words whitespace-pre-wrap">{campaign.body}</p>
+        {/* The email as a letter on the desk. */}
+        <div tabIndex={0} role="region" aria-label="Email preview" className="max-h-[80vh] overflow-y-auto bg-desk px-4 py-6 md:py-10">
+          <article className="mx-auto max-w-2xl border-t-4 border-green bg-white px-6 py-8 font-serif shadow-md md:px-14 md:py-12">
+            <h3 className="text-2xl leading-snug break-words">{campaign.subject}</h3>
+            <p className="mt-6 leading-7 break-words whitespace-pre-wrap">{campaign.body}</p>
+            <p className="mt-10 border-t border-line pt-4 font-sans text-sm text-ink-soft">
+              An unsubscribe link is added here.
+            </p>
+          </article>
         </div>
       </Card>
       <CampaignRecipients campaign={campaign} />

@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { EmptyState, QueryState } from "../../components/Feedback";
-import { Card, PageHeader, StatTile } from "../../components/Layout";
+import { Card, PageHeader, Stat, Stats } from "../../components/Layout";
 import { Pagination } from "../../components/Pagination";
 import { Table } from "../../components/Table";
 import { useListParams } from "../../hooks/useListParams";
@@ -23,21 +23,21 @@ export function AnalyticsPage() {
           const { delivered, bounced, failed } = rates(deliveries);
           return (
             <>
-              <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                <StatTile label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
-                <StatTile label="Delivery rate" value={formatPercent(delivered)} hint="Confirmed deliveries ÷ sent" />
-                <StatTile label="Bounce rate" value={formatPercent(bounced)} hint="Bounced ÷ sent" />
-                <StatTile label="Failure rate" value={formatPercent(failed)} hint="Failed ÷ (sent + failed)" />
-              </dl>
+              <Stats columns={4}>
+                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+                <Stat label="Delivery rate" value={formatPercent(delivered)} hint="Confirmed deliveries ÷ sent" />
+                <Stat label="Bounce rate" value={formatPercent(bounced)} hint="Bounced ÷ sent" />
+                <Stat label="Failure rate" value={formatPercent(failed)} hint="Failed ÷ (sent + failed)" />
+              </Stats>
               <Card title="Emails by status">
                 {deliveries.total === 0 ? (
                   <EmptyState title="Nothing sent yet">
                     <p>Numbers appear after you launch a campaign.</p>
                   </EmptyState>
                 ) : (
-                  <div className="p-4">
+                  <div className="p-5">
                     <StatusChart stats={deliveries} />
-                    <p className="mt-3 text-sm text-slate-600">
+                    <p className="mt-3 text-sm text-ink-soft">
                       Accepted emails count as delivered only after the email provider confirms it. The simulated
                       provider never does. Opens and clicks are not tracked.
                     </p>
@@ -58,20 +58,21 @@ export function AnalyticsPage() {
                 <Table
                   label="Campaign performance"
                   columns={["Campaign", "Emails", "Sent", "Delivered", "Bounced", "Failed", "Delivery rate"]}
+                  numeric={["Emails", "Sent", "Delivered", "Bounced", "Failed", "Delivery rate"]}
                 >
                   {data.map(({ id, name, deliveries }) => (
-                    <tr key={id} className="tabular-nums">
+                    <tr key={id}>
                       <td className="max-w-64 truncate font-medium">
                         <Link to={`/campaigns/${id}`} className="link">
                           {name}
                         </Link>
                       </td>
-                      <td>{formatNumber(deliveries.total)}</td>
-                      <td>{formatNumber(sentCount(deliveries))}</td>
-                      <td>{formatNumber(deliveries.delivered)}</td>
-                      <td>{formatNumber(deliveries.bounced)}</td>
-                      <td>{formatNumber(deliveries.failed)}</td>
-                      <td>{formatPercent(rates(deliveries).delivered)}</td>
+                      <td className="num">{formatNumber(deliveries.total)}</td>
+                      <td className="num">{formatNumber(sentCount(deliveries))}</td>
+                      <td className="num">{formatNumber(deliveries.delivered)}</td>
+                      <td className="num">{formatNumber(deliveries.bounced)}</td>
+                      <td className="num">{formatNumber(deliveries.failed)}</td>
+                      <td className="num">{formatPercent(rates(deliveries).delivered)}</td>
                     </tr>
                   ))}
                 </Table>
