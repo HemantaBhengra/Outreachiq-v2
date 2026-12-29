@@ -12,7 +12,7 @@ import { authApi } from "../../services/auth";
 import { AuthLayout } from "./AuthPage";
 
 const SignInLink = () => (
-  <p className="text-sm">
+  <p className="text-body-regular">
     <Link to="/login" className="link">
       Go to sign in
     </Link>
@@ -86,7 +86,7 @@ export function ResetPasswordPage() {
               Change password
             </Button>
           </form>
-          <p className="text-sm">
+          <p className="text-body-regular">
             <Link to="/forgot-password" className="link">
               Ask for a new link
             </Link>

@@ -36,9 +36,9 @@ export function AnalyticsPage() {
                     <p>Numbers appear after you launch a campaign.</p>
                   </EmptyState>
                 ) : (
-                  <div className="p-5">
+                  <div className="px-5 pb-5">
                     <StatusChart stats={deliveries} />
-                    <p className="mt-3 text-sm text-ink-soft">
+                    <p className="mt-3 text-body-regular text-text-secondary">
                       Accepted emails count as delivered only after the email provider confirms it. The simulated
                       provider never does. Opens and clicks are not tracked.
                     </p>

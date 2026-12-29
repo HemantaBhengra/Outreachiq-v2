@@ -251,5 +251,14 @@ it("runs the complete workflow", async () => {
   await button(page, "Sign in").click();
   await page.getByRole("heading", { name: "Dashboard" }).waitFor();
 
+  // On a phone every page fits, and the menu still works.
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const name of ["Campaigns", "Recipients", "Analytics", "Failed emails", "Settings", "Dashboard"]) {
+    await menu(page, name);
+    await page.getByRole("heading", { name, level: 1 }).waitFor();
+    await page.getByRole("main").getByRole("status").waitFor({ state: "detached" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(375);
+  }
+
   expect(pageErrors).toEqual([]);
 });

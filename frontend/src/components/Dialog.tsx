@@ -24,11 +24,6 @@ export const Dialog = ({ title, onClose, icon, danger, children }: DialogProps) 
   </Modal>
 );
 
-/** The buttons at the end of a dialog. */
-export const DialogActions = ({ children }: { children: ReactNode }) => (
-  <div className="flex flex-wrap justify-end gap-2 pt-2">{children}</div>
-);
-
 interface ConfirmDialogProps extends Omit<DialogProps, "icon"> {
   confirmLabel: string;
   mutation: { isPending: boolean; error: unknown };
@@ -39,13 +34,13 @@ export const ConfirmDialog = ({ confirmLabel, mutation, onConfirm, children, ...
   <Dialog {...dialog} icon={dialog.danger ? RiErrorWarningLine : RiQuestionLine}>
     <div>{children}</div>
     {mutation.error ? <ErrorAlert error={mutation.error} /> : null}
-    <DialogActions>
+    <div className="flex flex-wrap justify-end gap-2 pt-2">
       <Button variant="secondary" autoFocus onClick={dialog.onClose}>
         Cancel
       </Button>
       <Button variant={dialog.danger ? "danger" : "primary"} busy={mutation.isPending} onClick={onConfirm}>
         {confirmLabel}
       </Button>
-    </DialogActions>
+    </div>
   </Dialog>
 );

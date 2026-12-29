@@ -35,9 +35,9 @@ export function StatusChart({ stats }: { stats: DeliveryStats }) {
               width={120}
               axisLine={false}
               tickLine={false}
-              tick={{ fill: "#1b2621", fontSize: 13 }}
+              tick={{ fill: "var(--color-text-primary)", fontSize: 13 }}
             />
-            <Bar dataKey="count" fill="#1f4a3d" barSize={14} radius={[0, 2, 2, 0]} isAnimationActive={false} />
+            <Bar dataKey="count" fill="var(--color-accent-600)" barSize={16} radius={6} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>

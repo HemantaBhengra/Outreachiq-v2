@@ -12,28 +12,19 @@ import { authApi } from "../../services/auth";
 import type { Session } from "../../types/api";
 
 export const AuthLayout = ({ title, children }: { title: string; children: ReactNode }) => (
-  <div className="grid min-h-screen grid-rows-[auto_1fr] bg-white lg:grid-cols-2 lg:grid-rows-1">
+  <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background-secondary-default px-4 py-10">
     <title>{`${title} – OutreachIQ`}</title>
-    {/* The back of an envelope: the name on the flap, the message on the pocket. */}
-    <div className="relative flex flex-col items-center justify-between bg-green p-5 text-center text-white lg:py-[14vh]">
-      <svg
-        aria-hidden
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        className="absolute inset-0 hidden size-full lg:block"
-      >
-        <path d="M0 100 50 50 100 100Z" className="fill-green-dark/40" />
-        <path d="M0 0 50 54 100 0Z" className="fill-green-dark" />
-      </svg>
-      <p className="relative font-serif text-2xl lg:text-5xl">OutreachIQ</p>
-      <p className="relative hidden max-w-xs text-balance font-serif text-xl leading-relaxed lg:block">
-        Write one email, send it to your whole list, and see who received it.
-      </p>
-    </div>
-    <main className="mx-auto w-full max-w-md space-y-6 self-center px-6 py-10">
-      <h1 className="font-serif text-3xl">{title}</h1>
+    <p className="flex items-center gap-2.5 text-title-3-semibold text-text-primary">
+      <img src="/favicon.svg" alt="" className="size-8" />
+      OutreachIQ
+    </p>
+    <main className="w-full max-w-md space-y-5 rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs sm:p-8">
+      <h1 className="text-title-2-semibold text-text-primary">{title}</h1>
       {children}
     </main>
+    <p className="max-w-sm text-center text-balance text-body-regular text-text-secondary">
+      Write one email, send it to your whole list, and see who received it.
+    </p>
   </div>
 );
 
@@ -67,12 +58,12 @@ export function LoginPage() {
           Sign in
         </Button>
       </form>
-      <p className="text-sm">
+      <p className="text-body-regular">
         <Link to="/forgot-password" className="link">
           Forgot your password?
         </Link>
       </p>
-      <p className="text-sm">
+      <p className="text-body-regular">
         New here?{" "}
         <Link to="/register" className="link">
           Create an account
@@ -111,7 +102,7 @@ export function RegisterPage() {
           Create account
         </Button>
       </form>
-      <p className="text-sm">
+      <p className="text-body-regular">
         Already registered?{" "}
         <Link to="/login" className="link">
           Sign in

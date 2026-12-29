@@ -11,7 +11,7 @@ export const PageHeader = ({ title, actions }: { title: string; actions?: ReactN
 );
 
 export const Card = ({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) => (
-  <section className="overflow-hidden rounded-2xl border border-border-button-default bg-background-primary-default shadow-xs">
+  <section className="overflow-hidden rounded-2xl border border-border-button-default bg-background-primary-default shadow-xs [&>[role=alert]]:m-4">
     {title && (
       <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 px-5 pt-3 pb-2">
         <h2 className="text-headline-semibold text-text-primary">{title}</h2>

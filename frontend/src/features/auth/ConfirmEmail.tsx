@@ -20,13 +20,13 @@ export function ConfirmEmail({ user }: { user: User }) {
     confirm.mutate(code);
   };
   return (
-    <section aria-labelledby="confirm-email" className="space-y-4 rounded-sm border border-line-strong border-l-4 border-l-green bg-white p-5">
-      <div className="space-y-1 text-sm">
-        <h2 id="confirm-email" className="font-serif text-lg">
+    <section aria-labelledby="confirm-email" className="space-y-4 rounded-2xl border border-accent-200 bg-accent-50 p-5">
+      <div className="space-y-1 text-body-regular">
+        <h2 id="confirm-email" className="text-headline-semibold text-text-primary">
           Confirm your email to start sending
         </h2>
-        <p className="text-ink-soft">
-          Enter the 8-digit code we sent to <span className="font-medium break-words text-ink">{user.email}</span>. If you
+        <p className="text-text-secondary">
+          Enter the 8-digit code we sent to <span className="font-medium break-words text-text-primary">{user.email}</span>. If you
           can't find it, check your spam folder or send a new one.
         </p>
       </div>

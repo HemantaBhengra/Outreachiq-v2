@@ -51,8 +51,8 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
             error={errors.body?.message}
             {...form.register("body")}
           />
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-ink-soft">Personalise for each recipient:</span>
+          <div className="flex flex-wrap items-center gap-2 text-body-regular">
+            <span className="text-text-secondary">Personalise for each recipient:</span>
             {placeholders.map((placeholder) => (
               <Button key={placeholder} variant="secondary" aria-label={`Insert ${placeholder}`} onClick={() => insert(placeholder)}>
                 {placeholder}

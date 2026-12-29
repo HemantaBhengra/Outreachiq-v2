@@ -11,7 +11,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button, buttonClass } from "../../components/Button";
 import { ConfirmDialog } from "../../components/Dialog";
-import { ErrorAlert, Notice, QueryState } from "../../components/Feedback";
+import { ErrorAlert, ErrorBox, Notice, QueryState } from "../../components/Feedback";
 import { PageHeader, Stat, Stats } from "../../components/Layout";
 import { StatusBadge } from "../../components/StatusBadge";
 import { useApiMutation } from "../../hooks/useApiMutation";
@@ -95,16 +95,14 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
           </>
         }
       />
-      <div className="flex flex-wrap items-center gap-3 text-sm text-ink-soft">
+      <div className="flex flex-wrap items-center gap-3 text-body-regular text-text-secondary">
         <StatusBadge status={status} />
         {scheduled && <span>Goes out {formatDate(campaign.scheduledAt)}</span>}
         {campaign.launchedAt && <span>Launched {formatDate(campaign.launchedAt)}</span>}
         {campaign.completedAt && <span>{status === "STOPPED" ? "Stopped" : "Finished"} {formatDate(campaign.completedAt)}</span>}
       </div>
       {campaign.scheduleError && (
-        <p role="alert" className="rounded-sm border border-seal bg-white p-3 text-sm text-seal">
-          This campaign was not sent at its scheduled time. {campaign.scheduleError}
-        </p>
+        <ErrorBox>This campaign was not sent at its scheduled time. {campaign.scheduleError}</ErrorBox>
       )}
       {scheduled && unschedule.error && <ErrorAlert error={unschedule.error} />}
       {draft && test.data && <Notice>Test on its way to {test.data.email}. It can take a minute to arrive.</Notice>}

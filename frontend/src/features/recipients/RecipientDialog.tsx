@@ -31,7 +31,7 @@ export function RecipientDialog({ recipient, onClose }: { recipient?: Recipient;
         {save.error && <ErrorAlert error={save.error} />}
         <Field label="Name" error={errors.name?.message} {...form.register("name")} />
         <Field label="Email" type="email" error={errors.email?.message} {...form.register("email")} />
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>

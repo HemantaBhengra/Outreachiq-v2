@@ -57,7 +57,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
   return (
     <Dialog title="Add recipients" onClose={onClose}>
       {groups.length > 0 && (
-        <div className="space-y-3 border-b border-line pb-4">
+        <div className="space-y-3 border-b border-border-table pb-4">
           <div className="flex items-end gap-2">
             <div className="min-w-0 grow">
               <SelectField
@@ -106,7 +106,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
             );
           }
           return (
-            <div className="rounded-sm border border-line">
+            <div className="rounded-xl border border-border-table">
               <Checkbox
                 className="flex border-b border-border-table px-3 py-2"
                 disabled={available.length === 0}
@@ -115,7 +115,7 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
               >
                 Select everyone on this page
               </Checkbox>
-              <ul className="max-h-64 divide-y divide-line overflow-y-auto">
+              <ul className="max-h-64 divide-y divide-border-table overflow-y-auto">
                 {data.map((recipient) => (
                   <li key={recipient.id}>
                     <Checkbox
@@ -141,12 +141,12 @@ export function AddRecipientsDialog({ campaignId, onClose, onAdded }: AddRecipie
         }}
       </QueryState>
       {selected.size > MAX_SELECTED && (
-        <p role="alert" className="text-sm text-seal">
+        <p role="alert" className="text-body-regular text-text-error-primary">
           Add at most {plural(MAX_SELECTED, "recipient")} at a time.
         </p>
       )}
       {add.error && <ErrorAlert error={add.error} />}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>

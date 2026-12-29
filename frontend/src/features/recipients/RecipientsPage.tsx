@@ -115,7 +115,7 @@ export function RecipientsPage() {
           {({ data, pagination }) => (
             <>
               {data.length > 0 && (
-                <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-2 text-sm">
+                <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-border-table px-5 py-2 text-body-regular">
                   <Checkbox
                     checked={data.every(({ id }) => selected.has(id))}
                     onChange={(on) => toggle(data.map(({ id }) => id), on)}
@@ -123,7 +123,7 @@ export function RecipientsPage() {
                     {selected.size > 0 ? `${plural(selected.size, "person", "people")} selected` : "Select everyone on this page"}
                   </Checkbox>
                   {selected.size > MAX_SELECTED ? (
-                    <p role="alert" className="text-seal">
+                    <p role="alert" className="text-text-error-primary">
                       Select at most {plural(MAX_SELECTED, "person", "people")} at a time.
                     </p>
                   ) : (
@@ -156,7 +156,7 @@ export function RecipientsPage() {
                       </td>
                       <td className="max-w-48 truncate font-medium">{recipient.name}</td>
                       <td>{recipient.email}</td>
-                      <td className="max-w-48 truncate text-ink-soft">{recipient.groups.map(({ name }) => name).join(", ")}</td>
+                      <td className="max-w-48 truncate text-text-secondary">{recipient.groups.map(({ name }) => name).join(", ")}</td>
                       <td>
                         <StatusBadge status={recipient.status} />
                       </td>

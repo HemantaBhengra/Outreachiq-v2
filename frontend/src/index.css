@@ -23,17 +23,6 @@
 
   /* The edge of a field, at least 3:1 against white. */
   --color-field: var(--color-neutral-500);
-
-  /* The previous names, until every page uses BoardUI's. */
-  --font-serif: var(--font-sans);
-  --color-ink: var(--color-neutral-950);
-  --color-ink-soft: var(--color-neutral-600);
-  --color-desk: var(--color-neutral-100);
-  --color-line: var(--color-neutral-200);
-  --color-line-strong: var(--color-neutral-500);
-  --color-green: #1f4a3d;
-  --color-green-dark: #143329;
-  --color-seal: var(--color-red-700);
 }
 
 /* BoardUI sets these on :root, so they are changed there. */

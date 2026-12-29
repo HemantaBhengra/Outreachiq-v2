@@ -21,9 +21,9 @@ export const CampaignTable = ({ campaigns }: { campaigns: CampaignSummary[] }) =
         <td>
           <StatusBadge status={campaign.status} />
           {campaign.status === "SCHEDULED" && (
-            <span className="block text-xs text-ink-soft">{formatDate(campaign.scheduledAt)}</span>
+            <span className="block text-caption-1-medium text-text-secondary">{formatDate(campaign.scheduledAt)}</span>
           )}
-          {campaign.scheduleError && <span className="block text-xs text-seal">Was not sent on time</span>}
+          {campaign.scheduleError && <span className="block text-caption-1-medium text-text-error-primary">Was not sent on time</span>}
         </td>
         <td className="num">{formatNumber(campaign.recipientCount)}</td>
         <td className="num">{formatNumber(sentCount(campaign.deliveries))}</td>

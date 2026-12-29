@@ -19,7 +19,7 @@ export function AddToGroupDialog({ recipientIds, onClose, onAdded }: AddToGroupD
     <Dialog title={`Add ${plural(recipientIds.length, "recipient")} to a group`} onClose={onClose}>
       <GroupChoice choice={choice} label="Group" empty="Choose a group" disabled={add.isPending} />
       {add.error && <ErrorAlert error={add.error} />}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>

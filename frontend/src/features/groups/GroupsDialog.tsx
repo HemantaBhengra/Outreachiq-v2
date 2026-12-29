@@ -26,7 +26,7 @@ function GroupRow({ group }: { group: Group }) {
       >
         <Field label="Group name" autoFocus maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
         {rename.error && <ErrorAlert error={rename.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={close}>
             Keep “{group.name}”
           </Button>
@@ -39,10 +39,10 @@ function GroupRow({ group }: { group: Group }) {
   }
   if (mode === "delete") {
     return (
-      <div className="space-y-3 px-4 py-3 text-sm">
+      <div className="space-y-3 px-4 py-3 text-body-regular">
         <p>Delete “{group.name}”? The people in it stay in your recipients.</p>
         {remove.error && <ErrorAlert error={remove.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={close}>
             Keep it
           </Button>
@@ -54,10 +54,10 @@ function GroupRow({ group }: { group: Group }) {
     );
   }
   return (
-    <div className="flex items-center gap-3 px-4 py-3 text-sm">
+    <div className="flex items-center gap-3 px-4 py-3 text-body-regular">
       <span className="min-w-0 grow">
-        <span className="block truncate font-medium">{group.name}</span>
-        <span className="block text-ink-soft">{plural(group.recipientCount, "recipient")}</span>
+        <span className="block truncate text-body-medium text-text-primary">{group.name}</span>
+        <span className="block text-text-secondary">{plural(group.recipientCount, "recipient")}</span>
       </span>
       <Button variant="quiet" aria-label={`Rename ${group.name}`} onClick={() => setMode("rename")}>
         Rename
@@ -75,14 +75,14 @@ export function GroupsDialog({ onClose }: { onClose: () => void }) {
   const create = useApiMutation(groupsApi.create, () => setName(""));
   return (
     <Dialog title="Groups" onClose={onClose}>
-      <p className="text-sm text-ink-soft">
+      <p className="text-body-regular text-text-secondary">
         Put people in a group, such as “Customers”, then add the whole group to a campaign. One person can be in several
         groups.
       </p>
       <QueryState query={query}>
         {(groups) =>
           groups.length > 0 && (
-            <ul className="max-h-72 divide-y divide-line overflow-y-auto rounded-sm border border-line">
+            <ul className="max-h-72 divide-y divide-border-table overflow-y-auto rounded-xl border border-border-table">
               {groups.map((group) => (
                 <li key={group.id}>
                   <GroupRow group={group} />
@@ -101,7 +101,7 @@ export function GroupsDialog({ onClose }: { onClose: () => void }) {
       >
         <Field label="New group" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
         {create.error && <ErrorAlert error={create.error} />}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Close
           </Button>

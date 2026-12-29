@@ -54,7 +54,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Dialog title="Import recipients" onClose={onClose}>
-      <p className="text-sm text-ink-soft">
+      <p className="text-body-regular text-text-secondary">
         Choose a CSV file whose first row has the columns Name and Email. First name and Last name work too. Only add
         people who agreed to hear from you.
       </p>
@@ -67,11 +67,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         onChange={(event) => void choose(event.target.files?.[0])}
       />
       {file && (
-        <div role="status" className="space-y-2 text-sm">
+        <div role="status" className="space-y-2 text-body-regular">
           <p className="font-medium">{plural(file.recipients.length, "person", "people")} ready to import.</p>
           {file.repeated > 0 && <p>{plural(file.repeated, "row repeats", "rows repeat")} an earlier email and will be left out.</p>}
           {file.problems.length > 0 && (
-            <div className="text-seal">
+            <div className="text-text-error-primary">
               <p>{plural(file.problems.length, "row has", "rows have")} a problem and will be left out:</p>
               <ul className="mt-1 list-disc pl-5">
                 {file.problems.slice(0, SHOWN_PROBLEMS).map(({ row, message }) => (
@@ -89,7 +89,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       )}
       <GroupChoice choice={group} label="Add everyone to a group" empty="No group" disabled={save.isPending} />
       {save.error && <ErrorAlert error={save.error} />}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 pt-2">
         <Button variant="secondary" onClick={onClose}>
           Cancel
         </Button>
