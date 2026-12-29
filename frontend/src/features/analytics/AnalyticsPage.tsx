@@ -1,3 +1,4 @@
+import { RiArrowGoBackLine, RiCloseCircleLine, RiMailCheckLine, RiSendPlaneLine } from "@remixicon/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router";
 import { EmptyState, QueryState } from "../../components/Feedback";
@@ -24,10 +25,10 @@ export function AnalyticsPage() {
           return (
             <>
               <Stats columns={4}>
-                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
-                <Stat label="Delivery rate" value={formatPercent(delivered)} hint="Confirmed deliveries ÷ sent" />
-                <Stat label="Bounce rate" value={formatPercent(bounced)} hint="Bounced ÷ sent" />
-                <Stat label="Failure rate" value={formatPercent(failed)} hint="Failed ÷ (sent + failed)" />
+                <Stat icon={RiSendPlaneLine} label="Emails sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+                <Stat icon={RiMailCheckLine} label="Delivery rate" value={formatPercent(delivered)} hint="Confirmed deliveries ÷ sent" />
+                <Stat icon={RiArrowGoBackLine} label="Bounce rate" value={formatPercent(bounced)} hint="Bounced ÷ sent" />
+                <Stat icon={RiCloseCircleLine} label="Failure rate" value={formatPercent(failed)} hint="Failed ÷ (sent + failed)" />
               </Stats>
               <Card title="Emails by status">
                 {deliveries.total === 0 ? (

@@ -1,28 +1,59 @@
 import { type ComponentProps, useId } from "react";
+import { InputBase } from "@/components/base/input/input";
+import { Label } from "@/components/base/input/label";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { TextareaBase } from "@/components/base/textarea/textarea";
+import { cx } from "@/utils/cx";
 
-export const inputClass =
-  "w-full rounded-sm border border-line-strong bg-white px-3 py-2 text-sm aria-invalid:border-seal";
+/** BoardUI's fields have no edge. This one keeps them easy to find on white. */
+const shell = (invalid: boolean) =>
+  cx(
+    "bg-background-primary-default ring-1 ring-field focus-within:ring-2 focus-within:ring-accent-500",
+    invalid && "ring-text-error-primary focus-within:ring-text-error-primary"
+  );
 
-type FieldProps = { label: string; error?: string; hint?: string } & (
-  | ({ multiline?: false } & ComponentProps<"input">)
-  | ({ multiline: true } & ComponentProps<"textarea">)
+/** React Aria needs an ID that is not empty. */
+const NOTHING = "(nothing)";
+
+interface SelectFieldProps {
+  label: string;
+  /** An empty string is a valid choice, such as "Everyone". */
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string; disabled?: boolean }[];
+  disabled?: boolean;
+  className?: string;
+}
+
+export const SelectField = ({ label, value, onChange, options, disabled, className }: SelectFieldProps) => (
+  <Select
+    label={label}
+    selectedKey={value || NOTHING}
+    onSelectionChange={(key) => onChange(key === NOTHING ? "" : String(key))}
+    isDisabled={disabled}
+    className={cx("w-full", className)}
+    triggerClassName="h-9 border-field"
+    popoverClassName="max-w-[calc(100vw-2rem)]"
+  >
+    {options.map((option) => (
+      <SelectItem key={option.value} id={option.value || NOTHING} textValue={option.label} isDisabled={option.disabled}>
+        <span className="truncate">{option.label}</span>
+      </SelectItem>
+    ))}
+  </Select>
 );
 
-interface SelectFieldProps extends ComponentProps<"select"> {
-  label: string;
-}
+export const FieldNote = ({ id, error, hint }: { id: string; error?: string; hint?: string }) =>
+  error || hint ? (
+    <p id={id} className={cx("text-body-2-regular", error ? "text-text-error-primary" : "text-text-secondary")}>
+      {error ?? hint}
+    </p>
+  ) : null;
 
-export function SelectField({ label, ...props }: SelectFieldProps) {
-  const id = useId();
-  return (
-    <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
-      <select {...props} id={id} className={inputClass} />
-    </div>
-  );
-}
+type FieldProps = { label: string; error?: string; hint?: string } & (
+  | ({ multiline?: false } & Omit<ComponentProps<"input">, "size">)
+  | ({ multiline: true } & ComponentProps<"textarea">)
+);
 
 /** A labelled input. The hint and error are linked to it for screen readers. */
 export function Field({ label, error, hint, ...props }: FieldProps) {
@@ -31,29 +62,18 @@ export function Field({ label, error, hint, ...props }: FieldProps) {
     id,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error || hint ? `${id}-note` : undefined,
-    className: inputClass,
+    fieldClassName: shell(!!error),
   };
   const { multiline, ...rest } = props;
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="block text-sm font-medium">
-        {label}
-      </label>
+      <Label htmlFor={id}>{label}</Label>
       {multiline ? (
-        <textarea
-          rows={14}
-          {...(rest as ComponentProps<"textarea">)}
-          {...shared}
-          className={`${inputClass} font-serif leading-7`}
-        />
+        <TextareaBase rows={14} {...(rest as ComponentProps<"textarea">)} {...shared} />
       ) : (
-        <input {...(rest as ComponentProps<"input">)} {...shared} />
+        <InputBase {...(rest as Omit<ComponentProps<"input">, "size">)} {...shared} />
       )}
-      {(error || hint) && (
-        <p id={`${id}-note`} className={`text-sm ${error ? "text-seal" : "text-ink-soft"}`}>
-          {error ?? hint}
-        </p>
-      )}
+      <FieldNote id={`${id}-note`} error={error} hint={hint} />
     </div>
   );
 }

@@ -1,37 +1,47 @@
-import { CircleAlert, CircleCheck, LoaderCircle } from "lucide-react";
+import { RiCheckboxCircleFill, RiErrorWarningFill } from "@remixicon/react";
 import type { ReactNode } from "react";
+import { Spinner } from "@/components/base/spinner/spinner";
 import { errorMessage } from "../lib/errors";
 import { Button } from "./Button";
 
 export const Loading = ({ label = "Loading…" }: { label?: string }) => (
-  <p role="status" className="flex items-center gap-2 p-6 text-sm text-ink-soft">
-    <LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+  <p role="status" className="flex items-center gap-2 p-6 text-body-regular text-text-secondary">
+    <Spinner aria-hidden size="sm" />
     {label}
   </p>
 );
 
+export const ErrorBox = ({ children }: { children: ReactNode }) => (
+  <div
+    role="alert"
+    className="flex items-center gap-2.5 rounded-xl bg-notification-error-background px-3.5 py-3 text-body-medium text-status-rose-text"
+  >
+    <RiErrorWarningFill aria-hidden className="size-5 shrink-0 text-notification-error-foreground" />
+    {children}
+  </div>
+);
+
 export const ErrorAlert = ({ error, onRetry }: { error: unknown; onRetry?: () => void }) => (
-  <div role="alert" className="flex items-center gap-3 rounded-sm border border-seal bg-white p-3 text-sm text-seal">
-    <CircleAlert aria-hidden className="size-4 shrink-0" />
-    <span className="grow">{errorMessage(error)}</span>
+  <ErrorBox>
+    <span className="min-w-0 grow break-words">{errorMessage(error)}</span>
     {onRetry && (
       <Button variant="secondary" onClick={onRetry}>
         Try again
       </Button>
     )}
-  </div>
+  </ErrorBox>
 );
 
 export const Notice = ({ children }: { children: ReactNode }) => (
-  <p role="status" className="flex items-center gap-3 rounded-sm border border-green bg-white p-3 text-sm text-green">
-    <CircleCheck aria-hidden className="size-4 shrink-0" />
-    {children}
+  <p role="status" className="flex items-center gap-2.5 rounded-xl bg-accent-100 px-3.5 py-3 text-body-medium text-accent-700">
+    <RiCheckboxCircleFill aria-hidden className="size-5 shrink-0 text-accent-500" />
+    <span className="min-w-0 break-words">{children}</span>
   </p>
 );
 
 export const EmptyState = ({ title, children }: { title: string; children?: ReactNode }) => (
-  <div className="space-y-2 px-5 py-12 text-center text-sm text-ink-soft">
-    <p className="font-serif text-lg text-ink">{title}</p>
+  <div className="space-y-1 px-5 py-12 text-center text-body-regular text-text-secondary">
+    <p className="text-headline-medium text-text-primary">{title}</p>
     {children}
   </div>
 );

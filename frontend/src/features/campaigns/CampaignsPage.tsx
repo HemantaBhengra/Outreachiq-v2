@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { RiAddLine } from "@remixicon/react";
 import { Link } from "react-router";
 import { buttonClass } from "../../components/Button";
 import { EmptyState, QueryState } from "../../components/Feedback";
+import { SelectField } from "../../components/Field";
 import { Card, PageHeader } from "../../components/Layout";
 import { Pagination } from "../../components/Pagination";
 import { useListParams } from "../../hooks/useListParams";
@@ -29,26 +30,21 @@ export function CampaignsPage() {
         title="Campaigns"
         actions={
           <Link to="/campaigns/new" className={buttonClass()}>
-            <Plus aria-hidden className="size-4" />
+            <RiAddLine aria-hidden className="size-5" />
             New campaign
           </Link>
         }
       />
-      <label className="flex items-center gap-2 text-sm">
-        Status
-        <select
-          value={status ?? ""}
-          onChange={(event) => change("status", event.target.value)}
-          className="rounded-sm border border-line-strong bg-white px-3 py-2"
-        >
-          <option value="">All</option>
-          {Object.entries(filters).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <SelectField
+        label="Status"
+        className="sm:max-w-52"
+        value={status ?? ""}
+        onChange={(value) => change("status", value)}
+        options={[
+          { value: "", label: "All" },
+          ...Object.entries(filters).map(([value, label]) => ({ value, label })),
+        ]}
+      />
       <Card>
         <QueryState query={query}>
           {({ data, pagination }) => (

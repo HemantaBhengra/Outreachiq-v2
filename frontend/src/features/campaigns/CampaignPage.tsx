@@ -1,4 +1,12 @@
-import { Send } from "lucide-react";
+import {
+  RiArrowGoBackLine,
+  RiCloseCircleLine,
+  RiForbidLine,
+  RiMailCheckLine,
+  RiSendPlaneFill,
+  RiSendPlaneLine,
+  RiTimeLine,
+} from "@remixicon/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Button, buttonClass } from "../../components/Button";
@@ -64,8 +72,7 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
                 <Button variant="secondary" disabled={recipientCount === 0} onClick={() => setConfirm("schedule")}>
                   Schedule
                 </Button>
-                <Button disabled={recipientCount === 0} onClick={() => setConfirm("launch")}>
-                  <Send aria-hidden className="size-4" />
+                <Button icon={RiSendPlaneFill} disabled={recipientCount === 0} onClick={() => setConfirm("launch")}>
                   Launch
                 </Button>
               </>
@@ -117,12 +124,12 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
       )}
       {!draft && !scheduled && (
         <Stats columns={6} live>
-          <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
-          <Stat label="Sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
-          <Stat label="Delivered" value={formatNumber(deliveries.delivered)} hint="Confirmed by the provider" />
-          <Stat label="Bounced" value={formatNumber(deliveries.bounced)} />
-          <Stat label="Failed" value={formatNumber(deliveries.failed + deliveries.unknown)} hint="Including unknown results" />
-          <Stat label="Not sent" value={formatNumber(deliveries.suppressed + deliveries.cancelled)} hint="Opted out, removed or stopped" />
+          <Stat icon={RiTimeLine} label="Waiting" value={formatNumber(waitingCount(deliveries))} />
+          <Stat icon={RiSendPlaneLine} label="Sent" value={formatNumber(sentCount(deliveries))} hint="Taken by the provider" />
+          <Stat icon={RiMailCheckLine} label="Delivered" value={formatNumber(deliveries.delivered)} hint="Confirmed by the provider" />
+          <Stat icon={RiArrowGoBackLine} label="Bounced" value={formatNumber(deliveries.bounced)} />
+          <Stat icon={RiCloseCircleLine} label="Failed" value={formatNumber(deliveries.failed + deliveries.unknown)} hint="Including unknown results" />
+          <Stat icon={RiForbidLine} label="Not sent" value={formatNumber(deliveries.suppressed + deliveries.cancelled)} hint="Opted out, removed or stopped" />
         </Stats>
       )}
       <EmailPreview campaign={campaign} />

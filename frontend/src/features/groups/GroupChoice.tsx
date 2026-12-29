@@ -40,15 +40,17 @@ export function GroupChoice({ choice, label, empty, disabled }: GroupChoiceProps
   const groups = useGroups();
   return (
     <>
-      <SelectField label={label} value={choice.id} disabled={disabled} onChange={(event) => choice.setId(event.target.value)}>
-        <option value="">{empty}</option>
-        {groups.data?.map((group) => (
-          <option key={group.id} value={group.id}>
-            {group.name}
-          </option>
-        ))}
-        <option value={NEW}>New group…</option>
-      </SelectField>
+      <SelectField
+        label={label}
+        value={choice.id}
+        disabled={disabled}
+        onChange={choice.setId}
+        options={[
+          { value: "", label: empty },
+          ...(groups.data ?? []).map((group) => ({ value: group.id, label: group.name })),
+          { value: NEW, label: "New group…" },
+        ]}
+      />
       {choice.id === NEW && (
         <Field
           label="Name of the new group"

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { createEmailCodes } from "@outreachiq/shared/emailVerification";
 import { createPasswordResets } from "@outreachiq/shared/passwordReset";
 import { createUnsubscribeTokens } from "@outreachiq/shared/unsubscribe";
-import { type Browser, chromium, type Page } from "playwright-core";
+import { type Browser, chromium, type Locator, type Page } from "playwright-core";
 import { preview, type PreviewServer } from "vite";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startProcess } from "./processes";
@@ -50,6 +50,19 @@ const confirm = (page: Page, name: string) => page.getByRole("dialog").getByRole
 const cell = (page: Page, name: string) => page.getByRole("cell", { name, exact: true });
 const menu = (page: Page, name: string) =>
   page.getByRole("navigation", { name: "Main" }).getByRole("link", { name }).click();
+
+/** Picks an option from a select, which is a button that opens a list. */
+async function choose(page: Page, label: string, option: string, inside: Page | Locator = page) {
+  await inside.getByRole("button", { name: new RegExp(`${label}$`) }).click();
+  await page.getByRole("option", { name: option, exact: true }).click();
+}
+
+/** Clicks the box, as a person does. The real checkbox behind it cannot be clicked. */
+async function tick(page: Page, name: string | RegExp) {
+  const checkbox = page.getByRole("checkbox", { name });
+  await page.locator("label").filter({ has: checkbox }).click();
+  await expect.poll(() => checkbox.isChecked()).toBe(true);
+}
 
 async function draftCampaign(page: Page, name: string) {
   await menu(page, "Campaigns");
@@ -106,7 +119,13 @@ it("runs the complete workflow", async () => {
   const buffer = Buffer.from("First name,Last name,Email\nDi,Fox,di@example.com\nBo,,bo@example.com\nEd,,wrong\n");
   await page.getByLabel("CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer });
   await page.getByText("Row 4: The email address is missing or not valid").waitFor();
-  await page.getByLabel("Add everyone to a group").selectOption({ label: "New group…" });
+  // Escape closes only the open list, not the dialog around it.
+  await page.getByRole("button", { name: /Add everyone to a group$/ }).click();
+  await page.getByRole("listbox").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("listbox").waitFor({ state: "detached" });
+  await page.getByRole("dialog").waitFor();
+  await choose(page, "Add everyone to a group", "New group…");
   await page.getByLabel("Name of the new group").fill("Imported");
   await confirm(page, "Import 2 recipients");
   await page.getByText("1 recipient added. 1 already in your list, left unchanged.").waitFor();
@@ -122,21 +141,21 @@ it("runs the complete workflow", async () => {
   await button(page, "Rename").click();
   await page.getByRole("dialog").getByText("Customers").waitFor();
   await button(page, "Close").click();
-  await page.getByLabel("Group", { exact: true }).selectOption({ label: "Customers (1)" });
+  await choose(page, "Group", "Customers (1)");
   await cell(page, "cy+down@example.com").waitFor({ state: "detached" });
-  await page.getByLabel("Select bo@example.com").check();
+  await tick(page, "Select bo@example.com");
   await button(page, "Take out of “Customers”").click();
   await page.getByText("Nobody is in this group").waitFor();
-  await page.getByLabel("Group", { exact: true }).selectOption({ label: "Everyone" });
-  await page.getByLabel("Select everyone on this page").check();
+  await choose(page, "Group", "Everyone");
+  await page.locator("label").filter({ hasText: "Select everyone on this page" }).click();
   await button(page, "Add to a group").click();
-  await page.getByRole("dialog").getByLabel("Group", { exact: true }).selectOption({ label: "Customers" });
+  await choose(page, "Group", "Customers", page.getByRole("dialog"));
   await confirm(page, "Add to group");
   await cell(page, "Customers").first().waitFor();
 
   // A placeholder goes in at the cursor, and the preview fills it in.
   await draftCampaign(page, "Personal campaign");
-  await page.getByRole("checkbox", { name: /bo@example.com/ }).check();
+  await tick(page, /bo@example.com/);
   await confirm(page, "Add 1 recipient");
   await page.getByRole("link", { name: "Edit", exact: true }).click();
   await page.getByLabel("Email text").fill("Dear ");
@@ -160,7 +179,7 @@ it("runs the complete workflow", async () => {
 
   // Launch to a whole group, then stop it. No worker is running, so nothing was sent.
   await draftCampaign(page, "Stopped campaign");
-  await page.getByLabel("Add a whole group").selectOption({ label: "Customers (2)" });
+  await choose(page, "Add a whole group", "Customers (2)");
   await button(page, "Add group").click();
   await page.getByText("2 recipients added.").waitFor();
   await button(page, "Launch").click();
@@ -174,7 +193,7 @@ it("runs the complete workflow", async () => {
 
   // Create and launch a campaign. No worker is running yet, so the jobs wait.
   await draftCampaign(page, "First campaign");
-  await page.getByLabel("Select everyone on this page").check();
+  await tick(page, "Select everyone on this page");
   await confirm(page, "Add 2 recipients");
   await button(page, "Launch").click();
   await confirm(page, "Launch");
@@ -216,6 +235,8 @@ it("runs the complete workflow", async () => {
   // A forgotten password. The link is made here, because emails are simulated.
   await button(page, "Sign out").click();
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  // The sign-in page has a field called Email too.
+  await page.getByRole("heading", { name: "Reset your password" }).waitFor();
   await page.getByLabel("Email").fill("ann@example.com");
   await button(page, "Send link").click();
   await page.getByText("If ann@example.com has an account").waitFor();
@@ -224,6 +245,7 @@ it("runs the complete workflow", async () => {
   await page.getByLabel("New password").fill("a brand new password");
   await button(page, "Change password").click();
   await page.getByRole("link", { name: "Go to sign in" }).click();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
   await page.getByLabel("Email").fill("ann@example.com");
   await page.getByLabel("Password").fill("a brand new password");
   await button(page, "Sign in").click();

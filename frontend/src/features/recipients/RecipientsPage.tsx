@@ -1,7 +1,8 @@
+import { RiAddLine } from "@remixicon/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "../../components/Button";
+import { Checkbox } from "../../components/Checkbox";
 import { ConfirmDialog } from "../../components/Dialog";
 import { EmptyState, ErrorAlert, QueryState } from "../../components/Feedback";
 import { Field, SelectField } from "../../components/Field";
@@ -80,8 +81,7 @@ export function RecipientsPage() {
             <Button variant="secondary" onClick={() => setDialog({ type: "import" })}>
               Import CSV
             </Button>
-            <Button onClick={() => setDialog({ type: "add" })}>
-              <Plus aria-hidden className="size-4" />
+            <Button icon={RiAddLine} onClick={() => setDialog({ type: "add" })}>
               Add recipient
             </Button>
           </>
@@ -99,18 +99,15 @@ export function RecipientsPage() {
           <SelectField
             label="Group"
             value={group ? groupId : ""}
-            onChange={(event) => {
+            onChange={(value) => {
               setSelected(new Set());
-              change("group", event.target.value);
+              change("group", value);
             }}
-          >
-            <option value="">Everyone</option>
-            {groups.map(({ id, name, recipientCount }) => (
-              <option key={id} value={id}>
-                {name} ({recipientCount})
-              </option>
-            ))}
-          </SelectField>
+            options={[
+              { value: "", label: "Everyone" },
+              ...groups.map(({ id, name, recipientCount }) => ({ value: id, label: `${name} (${recipientCount})` })),
+            ]}
+          />
         )}
       </div>
       <Card>
@@ -119,14 +116,12 @@ export function RecipientsPage() {
             <>
               {data.length > 0 && (
                 <div className="flex min-h-14 flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-2 text-sm">
-                  <label className="flex items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={data.every(({ id }) => selected.has(id))}
-                      onChange={(event) => toggle(data.map(({ id }) => id), event.target.checked)}
-                    />
+                  <Checkbox
+                    checked={data.every(({ id }) => selected.has(id))}
+                    onChange={(on) => toggle(data.map(({ id }) => id), on)}
+                  >
                     {selected.size > 0 ? `${plural(selected.size, "person", "people")} selected` : "Select everyone on this page"}
-                  </label>
+                  </Checkbox>
                   {selected.size > MAX_SELECTED ? (
                     <p role="alert" className="text-seal">
                       Select at most {plural(MAX_SELECTED, "person", "people")} at a time.
@@ -153,11 +148,10 @@ export function RecipientsPage() {
                   {data.map((recipient) => (
                     <tr key={recipient.id}>
                       <td className="w-0 pr-0!">
-                        <input
-                          type="checkbox"
+                        <Checkbox
                           aria-label={`Select ${recipient.email}`}
                           checked={selected.has(recipient.id)}
-                          onChange={(event) => toggle([recipient.id], event.target.checked)}
+                          onChange={(on) => toggle([recipient.id], on)}
                         />
                       </td>
                       <td className="max-w-48 truncate font-medium">{recipient.name}</td>

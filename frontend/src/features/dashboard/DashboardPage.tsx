@@ -1,3 +1,4 @@
+import { RiAddLine, RiCloseCircleLine, RiErrorWarningFill, RiGroupLine, RiMailSendLine, RiSendPlaneLine, RiTimeLine } from "@remixicon/react";
 import { Link } from "react-router";
 import { buttonClass } from "../../components/Button";
 import { EmptyState, QueryState } from "../../components/Feedback";
@@ -16,6 +17,7 @@ export function DashboardPage() {
         title="Dashboard"
         actions={
           <Link to="/campaigns/new" className={buttonClass()}>
+            <RiAddLine aria-hidden className="size-5" />
             New campaign
           </Link>
         }
@@ -26,15 +28,21 @@ export function DashboardPage() {
           return (
             <>
               <Stats columns={5}>
-                <Stat label="Campaigns" value={formatNumber(campaigns)} />
-                <Stat label="Recipients" value={formatNumber(recipients)} />
-                <Stat label="Emails sent" value={formatNumber(sentCount(deliveries))} hint={`${formatNumber(today.used)} of ${formatNumber(today.limit)} used today`} />
-                <Stat label="Waiting" value={formatNumber(waitingCount(deliveries))} />
-                <Stat label="Failed" value={formatNumber(deliveries.failed)} />
+                <Stat icon={RiMailSendLine} label="Campaigns" value={formatNumber(campaigns)} />
+                <Stat icon={RiGroupLine} label="Recipients" value={formatNumber(recipients)} />
+                <Stat
+                  icon={RiSendPlaneLine}
+                  label="Emails sent"
+                  value={formatNumber(sentCount(deliveries))}
+                  hint={`${formatNumber(today.used)} of ${formatNumber(today.limit)} used today`}
+                />
+                <Stat icon={RiTimeLine} label="Waiting" value={formatNumber(waitingCount(deliveries))} />
+                <Stat icon={RiCloseCircleLine} label="Failed" value={formatNumber(deliveries.failed)} />
               </Stats>
               {attention > 0 && (
-                <p className="rounded-sm border border-seal bg-white px-5 py-3 text-sm">
-                  {plural(attention, "email needs", "emails need")} your attention.{" "}
+                <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-2xl bg-notification-error-background px-4 py-3 text-body-medium text-text-primary">
+                  <RiErrorWarningFill aria-hidden className="size-5 text-notification-error-foreground" />
+                  {plural(attention, "email needs", "emails need")} your attention.
                   <Link to="/failed" className="link">
                     Review failed emails
                   </Link>
@@ -47,7 +55,7 @@ export function DashboardPage() {
       <Card
         title="Recent campaigns"
         actions={
-          <Link to="/campaigns" className="link text-sm">
+          <Link to="/campaigns" className="link text-body-medium">
             See all
           </Link>
         }

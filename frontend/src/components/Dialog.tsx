@@ -1,61 +1,51 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { RiErrorWarningLine, RiQuestionLine } from "@remixicon/react";
+import type { ComponentType, ReactNode } from "react";
+import { Modal, ModalBody, ModalHeader } from "@/components/base/modal/modal";
 import { Button } from "./Button";
 import { ErrorAlert } from "./Feedback";
 
 interface DialogProps {
   title: string;
   onClose: () => void;
+  icon?: ComponentType<{ className?: string }>;
+  danger?: boolean;
   children: ReactNode;
 }
 
 /**
- * Render it only while it is open. The browser's own <dialog> keeps the focus
- * inside, closes on Escape and returns the focus afterwards.
+ * Render it only while it is open. It keeps the focus inside, closes on Escape
+ * and returns the focus afterwards. A click beside it does nothing, so nobody
+ * loses what they typed.
  */
-export function Dialog({ title, onClose, children }: DialogProps) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  useEffect(() => {
-    const dialog = ref.current!;
-    dialog.showModal();
-    return () => dialog.close();
-  }, []);
-  return (
-    <dialog
-      ref={ref}
-      aria-labelledby={titleId}
-      onCancel={(event) => {
-        event.preventDefault();
-        onClose();
-      }}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg space-y-4 rounded-sm border-t-4 border-green p-6 text-ink shadow-xl backdrop:bg-green-dark/50"
-    >
-      <h2 id={titleId} className="font-serif text-xl">
-        {title}
-      </h2>
-      {children}
-    </dialog>
-  );
-}
+export const Dialog = ({ title, onClose, icon, danger, children }: DialogProps) => (
+  <Modal isOpen isDismissable={false} onOpenChange={(open) => !open && onClose()}>
+    <ModalHeader title={title} icon={icon} tone={danger ? "danger" : "default"} closeLabel="Close dialog" />
+    <ModalBody className="space-y-4">{children}</ModalBody>
+  </Modal>
+);
 
-interface ConfirmDialogProps extends DialogProps {
+/** The buttons at the end of a dialog. */
+export const DialogActions = ({ children }: { children: ReactNode }) => (
+  <div className="flex flex-wrap justify-end gap-2 pt-2">{children}</div>
+);
+
+interface ConfirmDialogProps extends Omit<DialogProps, "icon"> {
   confirmLabel: string;
-  danger?: boolean;
   mutation: { isPending: boolean; error: unknown };
   onConfirm: () => void;
 }
 
-export const ConfirmDialog = ({ confirmLabel, danger, mutation, onConfirm, children, ...dialog }: ConfirmDialogProps) => (
-  <Dialog {...dialog}>
-    <div className="text-sm text-ink-soft">{children}</div>
+export const ConfirmDialog = ({ confirmLabel, mutation, onConfirm, children, ...dialog }: ConfirmDialogProps) => (
+  <Dialog {...dialog} icon={dialog.danger ? RiErrorWarningLine : RiQuestionLine}>
+    <div>{children}</div>
     {mutation.error ? <ErrorAlert error={mutation.error} /> : null}
-    <div className="flex justify-end gap-2">
-      <Button variant="secondary" onClick={dialog.onClose}>
+    <DialogActions>
+      <Button variant="secondary" autoFocus onClick={dialog.onClose}>
         Cancel
       </Button>
-      <Button variant={danger ? "danger" : "primary"} busy={mutation.isPending} onClick={onConfirm}>
+      <Button variant={dialog.danger ? "danger" : "primary"} busy={mutation.isPending} onClick={onConfirm}>
         {confirmLabel}
       </Button>
-    </div>
+    </DialogActions>
   </Dialog>
 );

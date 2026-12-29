@@ -1,28 +1,39 @@
-import { Ban, CalendarClock, CircleCheck, CircleHelp, CircleStop, CircleX, Clock, type LucideIcon, PencilLine, Send } from "lucide-react";
+import {
+  RiCalendarScheduleLine,
+  RiCheckboxCircleLine,
+  RiCloseCircleLine,
+  RiForbidLine,
+  RiPencilLine,
+  RiQuestionLine,
+  RiSendPlaneLine,
+  RiStopCircleLine,
+  RiTimeLine,
+} from "@remixicon/react";
+import { Chip, type ChipColor } from "@/components/base/badges/chip";
 import type { CampaignStatus, DeadLetter, Recipient } from "../types/api";
 
 type Status = CampaignStatus | Recipient["status"] | DeadLetter["status"];
 
-const badges: Record<Status, [label: string, icon: LucideIcon, color: string]> = {
-  DRAFT: ["Draft", PencilLine, "text-ink-soft"],
-  SCHEDULED: ["Scheduled", CalendarClock, "text-ink"],
-  QUEUED: ["Queued", Clock, "text-ink"],
-  PROCESSING: ["Sending", Send, "text-ink"],
-  COMPLETED: ["Completed", CircleCheck, "text-green"],
-  FAILED: ["Failed", CircleX, "text-seal"],
-  STOPPED: ["Stopped", CircleStop, "text-ink-soft"],
-  UNKNOWN: ["Unknown", CircleHelp, "text-amber-800"],
-  SUBSCRIBED: ["Subscribed", CircleCheck, "text-green"],
-  SUPPRESSED: ["Opted out", Ban, "text-ink-soft"],
+const badges: Record<Status, [label: string, icon: typeof RiTimeLine, color: ChipColor]> = {
+  DRAFT: ["Draft", RiPencilLine, "gray"],
+  SCHEDULED: ["Scheduled", RiCalendarScheduleLine, "cyan"],
+  QUEUED: ["Queued", RiTimeLine, "yellow"],
+  PROCESSING: ["Sending", RiSendPlaneLine, "blue"],
+  COMPLETED: ["Completed", RiCheckboxCircleLine, "lime"],
+  FAILED: ["Failed", RiCloseCircleLine, "rose"],
+  STOPPED: ["Stopped", RiStopCircleLine, "neutral"],
+  UNKNOWN: ["Unknown", RiQuestionLine, "orange"],
+  SUBSCRIBED: ["Subscribed", RiCheckboxCircleLine, "lime"],
+  SUPPRESSED: ["Opted out", RiForbidLine, "neutral"],
 };
 
 /** Text and icon carry the meaning; color only supports it. */
 export function StatusBadge({ status }: { status: Status }) {
   const [label, Icon, color] = badges[status];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-sm font-medium whitespace-nowrap ${color}`}>
+    <Chip color={color} className="gap-1">
       <Icon aria-hidden className="size-4" />
       {label}
-    </span>
+    </Chip>
   );
 }

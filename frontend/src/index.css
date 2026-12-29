@@ -1,37 +1,68 @@
-@import "tailwindcss";
-@import "@fontsource-variable/libre-franklin";
+@import "./styles/globals.css";
+@import "@fontsource-variable/inter";
 @import "@fontsource/libre-caslon-text/400.css";
 
+/* BoardUI's theme with our own values. BoardUI's files stay as installed. */
 @theme {
-  --font-sans: "Libre Franklin Variable", "Franklin Gothic Medium", Arial, sans-serif;
-  --font-serif: "Libre Caslon Text", Georgia, serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  /* Only for the campaign email, which is shown as a letter. */
+  --font-letter: "Libre Caslon Text", Georgia, serif;
 
-  --color-ink: #1b2621;
-  --color-ink-soft: #4a5a53;
-  --color-desk: #eef1ef;
-  --color-line: #d3dad6;
-  --color-line-strong: #7b8b83;
+  /* Bottle green. White text is readable from 400 on. */
+  --color-accent-50: #eff6f3;
+  --color-accent-100: #dcebe5;
+  --color-accent-200: #b9d6cb;
+  --color-accent-300: #8cb9a9;
+  --color-accent-400: #3a7561;
+  --color-accent-500: #28604f;
+  --color-accent-600: #1f4a3d;
+  --color-accent-700: #193d32;
+  --color-accent-800: #143329;
+  --color-accent-900: #10281f;
+  --color-accent-950: #091a14;
+
+  /* The edge of a field, at least 3:1 against white. */
+  --color-field: var(--color-neutral-500);
+
+  /* The previous names, until every page uses BoardUI's. */
+  --font-serif: var(--font-sans);
+  --color-ink: var(--color-neutral-950);
+  --color-ink-soft: var(--color-neutral-600);
+  --color-desk: var(--color-neutral-100);
+  --color-line: var(--color-neutral-200);
+  --color-line-strong: var(--color-neutral-500);
   --color-green: #1f4a3d;
   --color-green-dark: #143329;
-  /* Only for failures and for actions that delete something. */
-  --color-seal: #8c2536;
-  --color-seal-dark: #6d1a29;
+  --color-seal: var(--color-red-700);
+}
+
+/* BoardUI sets these on :root, so they are changed there. */
+:root {
+  /* Darker than BoardUI's, so small text has a contrast of at least 4.5:1. */
+  --color-text-secondary: var(--color-neutral-600);
+  --color-text-tertiary: var(--color-neutral-500);
+  --color-text-placeholder: var(--color-neutral-500);
+  --color-text-error-primary: var(--color-red-700);
+  --color-border-checkbox-default: var(--color-neutral-500);
+  --gradient-button-danger-default: linear-gradient(180deg, var(--color-red-600) 0%, var(--color-red-700) 100%);
+  --gradient-button-danger-hover: linear-gradient(180deg, var(--color-red-600) 0%, var(--color-red-600) 100%);
+  --gradient-button-danger-active: linear-gradient(180deg, var(--color-red-700) 0%, var(--color-red-800) 100%);
+
+  /* Our green for good news, instead of BoardUI's lime. */
+  --color-status-lime-background: var(--color-accent-100);
+  --color-status-lime-text: var(--color-accent-700);
+  --color-notification-success-background: var(--color-accent-100);
+  --color-notification-success-foreground: var(--color-accent-500);
 }
 
 @layer base {
-  body {
-    @apply bg-desk text-ink;
-  }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-green;
-  }
-  input[type="checkbox"] {
-    @apply size-4 accent-green;
+    @apply outline-2 outline-offset-2 outline-accent-500;
   }
 }
 
 @layer components {
   .link {
-    @apply text-green underline decoration-line-strong underline-offset-3 hover:decoration-green;
+    @apply rounded-sm font-medium text-accent-600 underline decoration-accent-300 underline-offset-3 hover:decoration-accent-600;
   }
 }
