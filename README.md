@@ -1,5 +1,9 @@
 # OutreachIQ
 
+**Live app:** [app.outreachiq.in](https://app.outreachiq.in)
+
+[![OutreachIQ demo: importing recipients, writing a campaign and tracking the emails](docs/outreachiq-demo.gif)](https://app.outreachiq.in)
+
 An email campaign platform built around a producer-consumer design: the API
 queues email jobs and a separate worker sends them.
 
