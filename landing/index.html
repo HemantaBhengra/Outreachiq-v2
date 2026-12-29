@@ -91,9 +91,36 @@ a { color: var(--green); text-underline-offset: 0.2em; }
 
 /* How it works */
 .steps { display: grid; gap: 2.5rem; margin-top: clamp(2.5rem, 5vw, 4rem); counter-reset: step; }
-.steps li { counter-increment: step; }
+.steps li { position: relative; display: flex; flex-direction: column; counter-increment: step; }
 .steps li::before { content: counter(step); display: grid; place-items: center; width: 2.5rem; height: 2.5rem; margin-bottom: 1.25rem; border-radius: 50%; background: var(--green); color: #fff; font-weight: 600; }
 .steps p, .feature p { margin-top: 0.5rem; color: var(--soft); max-width: 36rem; }
+
+/* The visuals above the steps. These styles are the finished state; the movement is added further down. */
+.scene { --height: 14rem; position: relative; order: -1; height: var(--height); margin-bottom: 1.5rem; padding: 1rem; overflow: hidden; border-radius: 24px; background: var(--card); font-size: 0.9375rem; line-height: 1.45; }
+.scene svg { flex: none; width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.rows { display: grid; grid-auto-rows: 1fr; gap: 0.5rem; height: 100%; }
+.rows > div { display: flex; align-items: center; gap: 0.5rem; padding-inline: 0.875rem; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-weight: 500; }
+.rows > .file { position: relative; z-index: 1; border: 2px dashed var(--field); box-shadow: none; }
+.rows .file svg { color: var(--green); }
+.rows small { margin-left: auto; color: var(--soft); font-size: 0.8125rem; font-weight: 400; }
+.note { height: 100%; padding: 1.5rem 1.25rem; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+.note b { display: block; margin-bottom: 0.75rem; font-size: 1.5rem; font-weight: 600; line-height: 1.2; letter-spacing: -0.035em; white-space: nowrap; }
+.note span { color: var(--soft); }
+.note b span { color: inherit; }
+.note mark { position: relative; z-index: 0; padding: 0 0.15em; margin-inline: -0.05em; background: none; color: var(--green); }
+.note mark::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 0.2em; background: #dcebe5; }
+.note .char { position: relative; }
+.note .char::after { content: ""; position: absolute; top: 0.05em; right: -2px; width: 2px; height: 1.1em; background: var(--green); opacity: 0; }
+.digits { display: grid; margin-left: auto; font-size: 1.5rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.digits span { grid-area: 1 / 1; opacity: 0; }
+.digits span:last-child { opacity: 1; }
+.rail { display: none; }
+.replay { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; margin-top: 2rem; padding: 0.375rem 1rem; border: 0; border-radius: 10px; background: var(--card); color: var(--button); font: 500 0.9375rem/1.4 "Inter", system-ui, sans-serif; cursor: pointer; visibility: hidden; }
+.replay[hidden] { display: none; }
+.replay.shown { visibility: visible; }
+.replay:hover { background: #f0f0f0; }
+.replay:focus-visible { border-radius: 10px; }
+.replay svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 /* Features */
 .features { display: grid; gap: 1rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
@@ -116,10 +143,10 @@ a { color: var(--green); text-underline-offset: 0.2em; }
 .ending span { display: block; margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); color: var(--green); text-decoration: underline; text-underline-offset: 0.2em; }
 
 /* Personalisation: the one loud part of the page */
-.names { padding-block: clamp(4rem, 9vw, 7.5rem); background: var(--green); color: #fff; }
+.names { padding-block: clamp(4rem, 9vw, 7.5rem); background: #000; color: #fff; }
 .names :focus-visible { outline-color: #fff; }
 .names-intro { max-width: 36rem; }
-.names-intro p { margin-top: 1rem; color: #dbe8e3; font-size: 1.125rem; }
+.names-intro p { margin-top: 1rem; color: #d4d4d4; font-size: 1.125rem; }
 .letters { display: grid; gap: 1.5rem; margin-top: clamp(2.5rem, 5vw, 4rem); }
 .letters figcaption { margin-bottom: 0.75rem; font-weight: 500; }
 .letter { min-height: 100%; padding: clamp(1.5rem, 4vw, 3rem); border-radius: 20px; background: #fff; color: var(--ink); }
@@ -158,6 +185,9 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
 }
 @media (min-width: 48rem) {
   .steps { grid-template-columns: repeat(3, 1fr); gap: 3rem; }
+  /* From the edge of one number to the next: below the visual, half a number down. */
+  .rail { position: absolute; top: calc(14rem + 1.5rem + 1.25rem - 1px); left: 3.25rem; right: -2.25rem; display: block; height: 2px; border-radius: 1px; background: var(--line); }
+  .rail::after { content: ""; display: block; height: 100%; border-radius: inherit; background: var(--green); transform-origin: left; }
   .features { grid-template-columns: repeat(6, 1fr); }
   .feature { grid-column: span 3; }
   .letters { grid-template-columns: 1fr 1fr; }
@@ -172,10 +202,13 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
 }
 @media (min-width: 48rem) and (max-width: 61.99rem) {
   .feature:last-child { grid-column: 1 / -1; }
+  .rows small { display: none; }
+  .note { padding-inline: 0.875rem; }
+  .note b { font-size: 1.125rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .pause { display: none; }
+  .pause, .replay { display: none; }
 }
 /* One 8 second loop. 12.5% is one second. */
 @media (prefers-reduced-motion: no-preference) {
@@ -189,6 +222,34 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
   .playing.stopped *, .playing.stopped *::before, .playing.stopped *::after,
   .playing.away *, .playing.away *::before, .playing.away *::after { animation-play-state: paused !important; }
 }
+/* The steps play once. "ready" holds the first frame and "go" starts a step. */
+@media (prefers-reduced-motion: no-preference) {
+  .ready li { --start: 0s; }
+  .ready .file { animation: drop 0.45s var(--start) cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .ready .person { animation: slide 0.5s calc(var(--start) + 0.6s + var(--n) * 0.35s) cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+  .ready .char { animation: appear 1ms calc(var(--start) + 0.1s + var(--i) * 0.085s) backwards; }
+  .ready .char::after { animation: blink 85ms calc(var(--start) + 0.1s + var(--i) * 0.085s); }
+  .ready .note mark::before, .ready .note > span { animation: appear 0.25s calc(var(--start) + 1.55s) backwards; }
+  .ready .digits span:first-child:not(:last-child) { animation: leave 0.45s var(--start) backwards; }
+  .ready .digits span:nth-child(2) { animation: pass 0.55s calc(var(--start) + 0.4s); }
+  .ready .digits span:nth-child(3) { animation: pass 0.55s calc(var(--start) + 0.9s); }
+  .ready .digits span:nth-child(4) { animation: settle 0.35s calc(var(--start) + 1.4s) backwards; }
+  .ready li:not(.go) *, .ready li:not(.go) *::before, .ready li:not(.go) *::after { animation-play-state: paused !important; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 48rem) {
+  .ready li:nth-child(2) { --start: 2.2s; }
+  .ready li:nth-child(3) { --start: 4.2s; }
+  .ready .rail::after { animation: fill 0.4s 2s ease-in-out backwards; }
+  .ready li:nth-child(2) .rail::after { animation-delay: 4s; }
+}
+@keyframes drop { from { opacity: 0; transform: translateY(-2.5rem); } }
+@keyframes slide { from { opacity: 0; transform: translateY(-2rem); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes blink { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes leave { 0%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes pass { 0% { opacity: 0; transform: translateY(0.3em); } 25%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes settle { from { opacity: 0; transform: translateY(0.3em); } }
+@keyframes fill { from { transform: scaleX(0); } }
 @keyframes draft { 0% { opacity: 0; } 3%, 27% { opacity: 1; } 33%, 100% { opacity: 0; } }
 @keyframes type { 0% { opacity: 0; } 0.1%, 60% { opacity: 1; } 60.1%, 100% { opacity: 0; } }
 @keyframes caret { 0% { opacity: 0; } 0.1%, 1.1% { opacity: 1; } 1.2%, 100% { opacity: 0; } }
@@ -251,10 +312,17 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
   <section class="wrap block" aria-labelledby="how">
     <h2 id="how">Your first campaign takes three steps</h2>
     <ol class="steps">
-      <li><h3>Add your people</h3><p>Type them in one by one, or import a list you already have.</p></li>
-      <li><h3>Write your email</h3><p>Write it once. Mark where each person’s name should go.</p></li>
-      <li><h3>Send and track</h3><p>Send it to your list. Then check your dashboard to see how it is going.</p></li>
+      <li>
+        <div class="scene" aria-hidden="true"><div class="rows"><div class="file"><svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>customers.csv</div><div class="person" style="--n: 0">Priya<small>priya@example.com</small></div><div class="person" style="--n: 1">Tom<small>tom@example.com</small></div><div class="person" style="--n: 2">Elena<small>elena@example.com</small></div></div></div><span class="rail" aria-hidden="true"></span>
+        <h3>Add your people</h3><p>Type them in one by one, or import a list you already have.</p></li>
+      <li>
+        <div class="scene" aria-hidden="true"><div class="note"><b>Hi <mark>{{first_name}}</mark></b><span>Our new opening hours start on Monday.</span></div></div><span class="rail" aria-hidden="true"></span>
+        <h3>Write your email</h3><p>Write it once. Mark where each person’s name should go.</p></li>
+      <li>
+        <div class="scene" aria-hidden="true"><div class="rows"><div><svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.75V8l2.25 1.5"/></svg>Waiting<span class="digits"><span>3</span><span>2</span><span>1</span><span>0</span></span></div><div><svg viewBox="0 0 16 16"><path d="M3 8.5l3.25 3.25L13 5"/></svg>Sent<span class="digits"><span>0</span><span>1</span><span>2</span><span>3</span></span></div><div><svg viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></svg>Failed<span class="digits"><span>0</span></span></div></div></div>
+        <h3>Send and track</h3><p>Send it to your list. Then check your dashboard to see how it is going.</p></li>
     </ol>
+    <button class="replay" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v2.75h-2.75"/></svg>Replay</button>
   </section>
 
   <section class="wrap block" aria-labelledby="features">
@@ -348,20 +416,24 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
     for (const place of document.querySelectorAll("[data-name]")) place.textContent = input.value.trim() || "Priya";
   });
 
-  // The hero animation. Each letter of the greeting becomes an element, so that it can appear on its own.
+  /** Turns each letter of a greeting into an element, so that it can appear on its own. */
+  function splitLetters(greeting) {
+    let count = 0;
+    for (const text of [greeting.firstChild, greeting.lastChild.firstChild]) {
+      text.replaceWith(...[...text.data].map((letter) => {
+        const char = document.createElement("span");
+        char.className = "char";
+        char.style.setProperty("--i", count++);
+        char.textContent = letter;
+        return char;
+      }));
+    }
+  }
+
+  // The hero animation.
   const demo = document.querySelector(".demo");
   const pause = demo.querySelector(".pause");
-  let count = 0;
-  const greeting = demo.querySelector(".greeting");
-  for (const text of [greeting.firstChild, greeting.lastChild.firstChild]) {
-    text.replaceWith(...[...text.data].map((letter) => {
-      const char = document.createElement("span");
-      char.className = "char";
-      char.style.setProperty("--i", count++);
-      char.textContent = letter;
-      return char;
-    }));
-  }
+  splitLetters(demo.querySelector(".greeting"));
   pause.hidden = false;
   pause.addEventListener("click", () => {
     const stopped = demo.classList.toggle("stopped");
@@ -369,6 +441,36 @@ details p { padding: 0 2.5rem 1.5rem 0; color: var(--soft); }
   });
   new IntersectionObserver(([entry]) => demo.classList.toggle("away", !entry.isIntersecting)).observe(demo);
   demo.classList.add("playing");
+
+  // The steps: all in order where they stand side by side, each on its own where they are stacked.
+  const steps = document.querySelector(".steps");
+  const section = steps.closest("section");
+  const replay = section.querySelector(".replay");
+  const wide = matchMedia("(min-width: 48rem)");
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, intersectionRatio } of entries) {
+      if (intersectionRatio < 0.39 || (target === section) !== wide.matches) continue;
+      for (const step of wide.matches ? steps.children : [target.parentElement]) step.classList.add("go");
+    }
+  }, { threshold: 0.4 });
+  function watch() {
+    seen.disconnect();
+    for (const target of [section, ...steps.querySelectorAll(".scene")]) seen.observe(target);
+  }
+  function play() {
+    steps.classList.remove("ready");
+    for (const step of steps.children) step.classList.remove("go");
+    steps.getBoundingClientRect(); // Applies the removal, so that the animations start again.
+    steps.classList.add("ready");
+    // Rejected when a replay cancels the animations; that replay waits for its own.
+    Promise.all(steps.getAnimations({ subtree: true }).map((animation) => animation.finished)).then(() => replay.classList.add("shown"), () => {});
+    watch();
+  }
+  splitLetters(steps.querySelector(".note b"));
+  replay.hidden = false;
+  replay.addEventListener("click", play);
+  wide.addEventListener("change", watch);
+  play();
 </script>
 </body>
 </html>
