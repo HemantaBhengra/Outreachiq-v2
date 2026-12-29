@@ -51,6 +51,13 @@
 }
 
 @layer components {
+  /* Main buttons inside are black, like those on the landing page. */
+  .black-buttons {
+    --gradient-button-primary-default: linear-gradient(#000, #000);
+    --gradient-button-primary-hover: linear-gradient(#333, #333);
+    --gradient-button-primary-active: linear-gradient(#000, #000);
+  }
+
   .link {
     @apply rounded-sm font-medium text-accent-600 underline decoration-accent-300 underline-offset-3 hover:decoration-accent-600;
   }
