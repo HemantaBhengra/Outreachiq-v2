@@ -1,6 +1,7 @@
 import { useForm } from "react-hook-form";
+import { toast } from "@/components/base/toast/toast";
 import { Button } from "../../components/Button";
-import { ErrorAlert, Notice, QueryState } from "../../components/Feedback";
+import { ErrorAlert, QueryState } from "../../components/Feedback";
 import { Field } from "../../components/Field";
 import { Card, PageHeader } from "../../components/Layout";
 import { useApiMutation } from "../../hooks/useApiMutation";
@@ -12,7 +13,7 @@ import { useMe } from "../auth/useAuth";
 
 function AccountForm({ user }: { user: User }) {
   const form = useForm({ resolver: zodResolver(nameSchema), defaultValues: { name: user.name } });
-  const save = useApiMutation(authApi.updateMe);
+  const save = useApiMutation(authApi.updateMe, () => toast.success("Settings saved"));
   return (
     <form
       noValidate
@@ -22,7 +23,6 @@ function AccountForm({ user }: { user: User }) {
       )}
     >
       {save.error && <ErrorAlert error={save.error} />}
-      {save.isSuccess && <Notice>Saved.</Notice>}
       <Field label="Name" autoComplete="name" error={form.formState.errors.name?.message} {...form.register("name")} />
       <dl className="space-y-2 text-body-regular">
         <div>

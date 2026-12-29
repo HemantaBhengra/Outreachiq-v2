@@ -169,6 +169,7 @@ export function DayCell(props: CalendarCellRenderProps & { isRange: boolean; sho
   );
 }
 
+/** OutreachIQ: the month arrows are larger and show the keyboard focus. */
 export function MonthPanel({
   offset,
   showPrev,
@@ -231,7 +232,7 @@ export function MonthPanel({
             {showPrev ? (
               <RACButton
                 slot="previous"
-                className="flex size-4 cursor-pointer items-center justify-center rounded-[3px] text-text-secondary outline-none transition-colors duration-150 ease hover:bg-background-secondary-hover"
+                className="flex size-6 cursor-pointer items-center justify-center rounded-md text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring transition-colors duration-150 ease hover:bg-background-secondary-hover"
               >
                 <ChevronLeft16 />
               </RACButton>
@@ -242,7 +243,7 @@ export function MonthPanel({
             {showNext ? (
               <RACButton
                 slot="next"
-                className="flex size-4 cursor-pointer items-center justify-center rounded-[3px] text-text-secondary outline-none transition-colors duration-150 ease hover:bg-background-secondary-hover"
+                className="flex size-6 cursor-pointer items-center justify-center rounded-md text-text-secondary outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring transition-colors duration-150 ease hover:bg-background-secondary-hover"
               >
                 <ChevronRight16 />
               </RACButton>

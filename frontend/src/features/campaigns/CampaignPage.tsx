@@ -9,6 +9,7 @@ import {
 } from "@remixicon/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { toast } from "@/components/base/toast/toast";
 import { Button, buttonClass } from "../../components/Button";
 import { ConfirmDialog } from "../../components/Dialog";
 import { ErrorAlert, ErrorBox, Notice, QueryState } from "../../components/Feedback";
@@ -37,10 +38,17 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
       setConfirm(null);
     }
   );
-  const test = useApiMutation(() => campaignsApi.sendTest(id));
+  const test = useApiMutation(
+    () => campaignsApi.sendTest(id),
+    ({ email }) =>
+      toast.success(`Test on its way to ${email}`, { description: "It can take a minute to arrive.", duration: 10_000 })
+  );
   const remove = useApiMutation(
     () => campaignsApi.remove(id),
-    () => navigate("/campaigns", { replace: true })
+    () => {
+      toast.success("Campaign deleted");
+      navigate("/campaigns", { replace: true });
+    }
   );
   const stop = useApiMutation(
     () => campaignsApi.stop(id),
@@ -50,7 +58,10 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
     }
   );
   const me = useMe().data;
-  const unschedule = useApiMutation(() => campaignsApi.unschedule(id));
+  const unschedule = useApiMutation(
+    () => campaignsApi.unschedule(id),
+    () => toast.success("Schedule cancelled")
+  );
   const today = useOverview().data?.today;
   const draft = status === "DRAFT";
   const scheduled = status === "SCHEDULED";
@@ -105,7 +116,6 @@ function CampaignDetails({ campaign }: { campaign: Campaign }) {
         <ErrorBox>This campaign was not sent at its scheduled time. {campaign.scheduleError}</ErrorBox>
       )}
       {scheduled && unschedule.error && <ErrorAlert error={unschedule.error} />}
-      {draft && test.data && <Notice>Test on its way to {test.data.email}. It can take a minute to arrive.</Notice>}
       {draft && test.error && <ErrorAlert error={test.error} />}
       {launched && (
         <Notice>

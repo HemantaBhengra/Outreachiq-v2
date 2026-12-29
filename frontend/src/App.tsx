@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { lazy } from "react";
 import { BrowserRouter, Link, Route, Routes } from "react-router";
+import { Toaster } from "@/components/base/toast/toast";
 import { EmptyState } from "./components/Feedback";
 import { LoginPage, RegisterPage } from "./features/auth/AuthPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./features/auth/PasswordPages";
@@ -54,5 +55,6 @@ export const App = () => (
         </Route>
       </Routes>
     </BrowserRouter>
+    <Toaster />
   </QueryClientProvider>
 );

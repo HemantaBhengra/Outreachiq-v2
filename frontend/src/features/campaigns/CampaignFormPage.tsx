@@ -1,6 +1,7 @@
 import { placeholders } from "@outreachiq/shared/personalize";
 import { useForm } from "react-hook-form";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { toast } from "@/components/base/toast/toast";
 import { Button, buttonClass } from "../../components/Button";
 import { ErrorAlert, QueryState } from "../../components/Feedback";
 import { Field } from "../../components/Field";
@@ -19,7 +20,10 @@ function CampaignForm({ campaign }: { campaign?: Campaign }) {
   });
   const save = useApiMutation(
     (input: CampaignInput) => (campaign ? campaignsApi.update(campaign.id, input) : campaignsApi.create(input)),
-    ({ id }) => navigate(`/campaigns/${id}`)
+    ({ id }) => {
+      toast.success("Draft saved");
+      navigate(`/campaigns/${id}`);
+    }
   );
   const { errors } = form.formState;
 

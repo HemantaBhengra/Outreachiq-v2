@@ -6,7 +6,7 @@ import { TextareaBase } from "@/components/base/textarea/textarea";
 import { cx } from "@/utils/cx";
 
 /** BoardUI's fields have no edge. This one keeps them easy to find on white. */
-const shell = (invalid: boolean) =>
+export const fieldShell = (invalid: boolean) =>
   cx(
     "bg-background-primary-default ring-1 ring-field focus-within:ring-2 focus-within:ring-accent-500",
     invalid && "ring-text-error-primary focus-within:ring-text-error-primary"
@@ -62,7 +62,7 @@ export function Field({ label, error, hint, ...props }: FieldProps) {
     id,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error || hint ? `${id}-note` : undefined,
-    fieldClassName: shell(!!error),
+    fieldClassName: fieldShell(!!error),
   };
   const { multiline, ...rest } = props;
   return (

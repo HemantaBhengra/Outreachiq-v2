@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { toast } from "@/components/base/toast/toast";
 import { Button } from "../../components/Button";
-import { EmptyState, ErrorAlert, Notice, QueryState } from "../../components/Feedback";
+import { EmptyState, ErrorAlert, QueryState } from "../../components/Feedback";
 import { Card } from "../../components/Layout";
 import { Pagination } from "../../components/Pagination";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -15,7 +16,6 @@ import { useCampaignRecipients } from "./queries";
 export function CampaignRecipients({ campaign: { id, status } }: { campaign: Campaign }) {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
-  const [added, setAdded] = useState<{ added: number; optedOut?: number } | null>(null);
   const editable = status === "DRAFT";
   const query = useCampaignRecipients(id, page);
   const remove = useApiMutation((recipientId: string) => campaignsApi.removeRecipient(id, recipientId));
@@ -31,7 +31,6 @@ export function CampaignRecipients({ campaign: { id, status } }: { campaign: Cam
         )
       }
     >
-      {added !== null && editable && <Notice>{plural(added.added, "recipient")} added.{added.optedOut ? ` ${plural(added.optedOut, "person", "people")} opted out and stayed out.` : ""}</Notice>}
       {remove.error && <ErrorAlert error={remove.error} />}
       <QueryState query={query}>
         {({ data, pagination }) => (
@@ -71,8 +70,12 @@ export function CampaignRecipients({ campaign: { id, status } }: { campaign: Cam
         <AddRecipientsDialog
           campaignId={id}
           onClose={() => setAdding(false)}
-          onAdded={(result) => {
-            setAdded(result);
+          onAdded={({ added, optedOut }) => {
+            toast.success(
+              `${plural(added, "recipient")} added.`,
+              // Longer, because there is more to read.
+              optedOut ? { description: `${plural(optedOut, "person", "people")} opted out and stayed out.`, duration: 10_000 } : {}
+            );
             setAdding(false);
           }}
         />

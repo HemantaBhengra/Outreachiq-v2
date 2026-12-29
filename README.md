@@ -30,7 +30,7 @@ Not included: HTML emails, reply tracking, and continuing a stopped campaign.
 
 | Part | Used |
 | --- | --- |
-| Web app | React 19, TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, React Hook Form, Zod, Recharts |
+| Web app | React 19, TypeScript, Vite, Tailwind CSS, BoardUI, React Router, TanStack Query, React Hook Form, Zod, Recharts |
 | API | Node.js, Express 5, TypeScript, Zod, Prisma, JWT, bcrypt |
 | Worker | Bull 4, Resend SDK |
 | Data | PostgreSQL 17 (permanent record), Redis 7 (queue, rate limits, revoked tokens) |
@@ -42,7 +42,7 @@ Not included: HTML emails, reply tracking, and continuing a stopped campaign.
 | --- | --- |
 | `api/` | Express API, Prisma schema and migrations |
 | `workers/` | Background worker, a separate process |
-| `frontend/` | React app |
+| `frontend/` | React app. `src/components/base`, `src/components/foundations` and `src/styles` come from [BoardUI](https://www.boardui.com); our colors are in `src/index.css` |
 | `shared/` | Code both processes need: configuration checks, logging, database and Redis clients, health checks, shutdown |
 | `tests/` | Tests of the whole system, and shared test helpers |
 | `docs/` | API specification, security notes |

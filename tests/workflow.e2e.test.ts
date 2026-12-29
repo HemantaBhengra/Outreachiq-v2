@@ -64,6 +64,25 @@ async function tick(page: Page, name: string | RegExp) {
   await expect.poll(() => checkbox.isChecked()).toBe(true);
 }
 
+/** Drops a file on the drop area, as a browser does it. */
+async function drop(page: Page, name: string, type: string, text: string) {
+  // Code for the browser is a string, because the tests are compiled without its types.
+  const file = `new File([${JSON.stringify(text)}], ${JSON.stringify(name)}, { type: ${JSON.stringify(type)} })`;
+  const dataTransfer = await page.evaluateHandle(`(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(${file});
+    return transfer;
+  })()`);
+  await page.getByText("Drop a file here").dispatchEvent("drop", { dataTransfer });
+}
+
+/** Types the time into its three parts: hour, minute, AM or PM. */
+async function setTime(page: Page, hour: string, half: "A" | "P") {
+  await page.getByRole("spinbutton", { name: /^hour/ }).pressSequentially(hour);
+  await page.getByRole("spinbutton", { name: /^minute/ }).pressSequentially("00");
+  await page.getByRole("spinbutton", { name: /^AM\/PM/ }).press(half);
+}
+
 async function draftCampaign(page: Page, name: string) {
   await menu(page, "Campaigns");
   await page.getByRole("link", { name: "New campaign" }).click();
@@ -112,10 +131,17 @@ it("runs the complete workflow", async () => {
     await page.getByRole("dialog").getByLabel("Email").fill(email);
     await confirm(page, "Save");
     await cell(page, email).waitFor();
+    await page.getByRole("region", { name: "Notifications" }).getByText("Recipient added").first().waitFor();
   }
 
   // Import a file. One row is already there and one is wrong.
   await button(page, "Import CSV").click();
+  await drop(page, "notes.txt", "text/plain", "Email\nno@example.com\n");
+  await page.getByText("This is not a CSV file").waitFor();
+  expect(await button(page, "Import").isDisabled()).toBe(true);
+  await drop(page, "one.csv", "text/csv", "Name,Email\nOne,one@example.com\n");
+  await page.getByText("1 person ready to import.").waitFor();
+  await page.getByText("one.csv").waitFor();
   const buffer = Buffer.from("First name,Last name,Email\nDi,Fox,di@example.com\nBo,,bo@example.com\nEd,,wrong\n");
   await page.getByLabel("CSV file").setInputFiles({ name: "people.csv", mimeType: "text/csv", buffer });
   await page.getByText("Row 4: The email address is missing or not valid").waitFor();
@@ -167,12 +193,32 @@ it("runs the complete workflow", async () => {
 
   // Schedule it, then change your mind.
   await button(page, "Schedule").click();
-  await page.getByLabel("Send at").fill("2020-01-01T09:00");
+  const sendOn = page.getByRole("button", { name: /^Send on/ });
+  const calendar = page.getByRole("dialog", { name: "Send on" });
+  // The keyboard gets into the calendar, and Escape closes only the calendar.
+  await sendOn.press("Enter");
+  await page.keyboard.press("ArrowRight");
+  await calendar.locator(":focus").waitFor();
+  await page.keyboard.press("Escape");
+  await calendar.waitFor({ state: "detached" });
+  await page.getByRole("dialog", { name: "Schedule this campaign" }).waitFor();
+  // It starts with tomorrow, which can be in the next month.
+  await sendOn.click();
+  await calendar.waitFor();
+  const today = calendar.getByRole("button", { name: /^Today/ });
+  if (!(await today.isVisible())) await calendar.getByRole("button", { name: "Previous" }).first().click();
+  await today.click();
+  await button(page, "Apply").click();
+  await setTime(page, "12", "A");
   await confirm(page, "Schedule");
   await page.getByText("Choose a time in the future").waitFor();
-  await page.getByLabel("Send at").fill(`${new Date().getFullYear() + 1}-01-01T09:00`);
+  await sendOn.click();
+  await calendar.getByRole("button", { name: "Next" }).first().click();
+  await calendar.getByRole("button", { name: /\b1, \d{4}/ }).first().click();
+  await button(page, "Apply").click();
+  await setTime(page, "9", "A");
   await confirm(page, "Schedule");
-  await page.getByText("Goes out 1 Jan").or(page.getByText("Goes out Jan 1")).waitFor();
+  await page.getByText(/Goes out .*9:00/).waitFor();
   await button(page, "Cancel schedule").click();
   await button(page, "Launch").waitFor();
   await queue.empty();
@@ -257,7 +303,7 @@ it("runs the complete workflow", async () => {
     await menu(page, name);
     await page.getByRole("heading", { name, level: 1 }).waitFor();
     await page.getByRole("main").getByRole("status").waitFor({ state: "detached" });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(375);
+    expect(await page.evaluate("document.documentElement.scrollWidth"), name).toBeLessThanOrEqual(375);
   }
 
   expect(pageErrors).toEqual([]);

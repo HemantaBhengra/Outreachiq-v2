@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
-    "@fontsource-variable/libre-franklin": "^6.0.0",
     "@fontsource/libre-caslon-text": "^6.0.0",
     "@hookform/resolvers": "^7.0.29",
     "@internationalized/date": "^3.12.1",
@@ -18,7 +17,6 @@
     "@remixicon/react": "^4.9.0",
     "@tanstack/react-query": "^5.108.9",
     "axios": "^1.23.0",
-    "lucide-react": "^1.96.0",
     "motion": "^12.42.2",
     "react": "^19.3.1",
     "react-aria-components": "^1.17.0",

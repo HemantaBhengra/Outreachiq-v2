@@ -152,12 +152,14 @@ export function DatePicker({
         onOpenChange={openChange}
         offset={4}
         placement="bottom end"
-        isNonModal
+        // OutreachIQ: not isNonModal. A non-modal popover closes when the page scrolls, which
+        // choosing a day can cause, and the keyboard cannot reach it from inside a dialog.
         className={popoverClassName}
       >
         <Dialog aria-label={ariaLabel} className="outline-none">
           <Calendar
             key={openKey}
+            autoFocus
             aria-label={ariaLabel}
             value={pendingValue}
             onChange={setPendingValue}

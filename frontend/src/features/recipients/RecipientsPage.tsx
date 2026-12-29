@@ -1,6 +1,7 @@
 import { RiAddLine } from "@remixicon/react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { toast } from "@/components/base/toast/toast";
 import { Button } from "../../components/Button";
 import { Checkbox } from "../../components/Checkbox";
 import { ConfirmDialog } from "../../components/Dialog";
@@ -52,6 +53,7 @@ export function RecipientsPage() {
     placeholderData: keepPreviousData,
   });
   const remove = useApiMutation(recipientsApi.remove, () => {
+    toast.success("Recipient removed");
     setSelected(new Set());
     close();
   });
@@ -66,7 +68,10 @@ export function RecipientsPage() {
   };
   const leave = useApiMutation(
     () => groupsApi.removeRecipients(groupId, [...selected]),
-    () => setSelected(new Set())
+    () => {
+      toast.success(`${plural(selected.size, "person", "people")} taken out of “${group?.name}”`);
+      setSelected(new Set());
+    }
   );
 
   return (
@@ -203,6 +208,7 @@ export function RecipientsPage() {
           recipientIds={[...selected]}
           onClose={close}
           onAdded={() => {
+            toast.success(`${plural(selected.size, "person", "people")} added to the group`);
             setSelected(new Set());
             close();
           }}

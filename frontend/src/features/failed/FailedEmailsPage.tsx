@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
+import { toast } from "@/components/base/toast/toast";
 import { Button } from "../../components/Button";
 import { ConfirmDialog } from "../../components/Dialog";
 import { EmptyState, QueryState } from "../../components/Feedback";
@@ -22,7 +23,10 @@ export function FailedEmailsPage() {
     queryFn: () => deliveriesApi.listFailed(page),
     placeholderData: keepPreviousData,
   });
-  const retry = useApiMutation(deliveriesApi.retry, () => setSelected(null));
+  const retry = useApiMutation(deliveriesApi.retry, () => {
+    toast.success("Trying to send it again");
+    setSelected(null);
+  });
   return (
     <>
       <PageHeader title="Failed emails" />

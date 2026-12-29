@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { ErrorAlert, Notice } from "../../components/Feedback";
-import { Field } from "../../components/Field";
+import { FileDrop } from "../../components/FileDrop";
 import { useApiMutation } from "../../hooks/useApiMutation";
 import { recipientsApi } from "../../services/recipients";
 import { type CsvRecipients, decodeText, readRecipients } from "../../utils/csv";
@@ -16,17 +16,19 @@ const SHOWN_PROBLEMS = 5;
 /** Reads the file in the browser and shows what will happen before anything is saved. */
 export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<CsvRecipients | null>(null);
+  const [fileName, setFileName] = useState<string>();
   const [fileError, setFileError] = useState<string>();
   const group = useGroupChoice();
   const save = useApiMutation(async (recipients: CsvRecipients["recipients"]) =>
     recipientsApi.importMany(recipients, await group.resolve())
   );
 
-  const choose = async (chosen: File | undefined) => {
+  const choose = async (chosen: File) => {
+    setFileName(chosen.name);
     setFile(null);
     setFileError(undefined);
     save.reset();
-    if (!chosen) return;
+    if (!/\.csv$/i.test(chosen.name)) return setFileError("This is not a CSV file. Save the sheet as CSV, then try again.");
     if (chosen.size > MAX_BYTES) return setFileError("This file is larger than 5 MB. Split it into smaller files.");
     const read = readRecipients(decodeText(await chosen.arrayBuffer()));
     if (!read) return setFileError("The first row must have a column called Email. Save the sheet as CSV, not as Excel.");
@@ -58,13 +60,13 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         Choose a CSV file whose first row has the columns Name and Email. First name and Last name work too. Only add
         people who agreed to hear from you.
       </p>
-      <Field
+      <FileDrop
         label="CSV file"
-        type="file"
         accept=".csv,text/csv"
+        fileName={fileName}
         error={fileError}
         disabled={save.isPending}
-        onChange={(event) => void choose(event.target.files?.[0])}
+        onFile={(chosen) => void choose(chosen)}
       />
       {file && (
         <div role="status" className="space-y-2 text-body-regular">

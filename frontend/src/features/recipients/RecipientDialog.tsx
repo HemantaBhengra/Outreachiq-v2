@@ -1,4 +1,5 @@
 import { useForm } from "react-hook-form";
+import { toast } from "@/components/base/toast/toast";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { ErrorAlert } from "../../components/Feedback";
@@ -16,7 +17,10 @@ export function RecipientDialog({ recipient, onClose }: { recipient?: Recipient;
   });
   const save = useApiMutation(
     (input: RecipientInput) => (recipient ? recipientsApi.update(recipient.id, input) : recipientsApi.create(input)),
-    onClose
+    () => {
+      toast.success(recipient ? "Recipient saved" : "Recipient added");
+      onClose();
+    }
   );
   const { errors } = form.formState;
   return (
@@ -29,7 +33,7 @@ export function RecipientDialog({ recipient, onClose }: { recipient?: Recipient;
         )}
       >
         {save.error && <ErrorAlert error={save.error} />}
-        <Field label="Name" error={errors.name?.message} {...form.register("name")} />
+        <Field label="Name" autoFocus error={errors.name?.message} {...form.register("name")} />
         <Field label="Email" type="email" error={errors.email?.message} {...form.register("email")} />
         <div className="flex flex-wrap justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
