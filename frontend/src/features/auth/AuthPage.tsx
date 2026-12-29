@@ -15,7 +15,7 @@ export const AuthLayout = ({ title, children }: { title: string; children: React
   <div className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background-secondary-default px-4 py-10">
     <title>{`${title} – OutreachIQ`}</title>
     <p className="flex items-center gap-2.5 text-title-3-semibold text-text-primary">
-      <img src="/favicon.svg" alt="" className="size-8" />
+      <img src="/logo.svg" alt="" className="size-8" />
       OutreachIQ
     </p>
     <main className="w-full max-w-md space-y-5 rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs sm:p-8">

@@ -33,7 +33,7 @@ export function AppLayout() {
       </a>
       <aside className="m-2 flex flex-col gap-3 rounded-3xl bg-background-secondary-default p-3 md:sticky md:top-2 md:h-[calc(100vh-1rem)] md:gap-6 md:p-4">
         <p className="flex items-center gap-2.5 px-2 pt-1 text-headline-semibold text-text-primary">
-          <img src="/favicon.svg" alt="" className="size-7 rounded-lg" />
+          <img src="/logo.svg" alt="" className="size-7" />
           OutreachIQ
         </p>
         <nav aria-label="Main" className="-mx-1 flex gap-1 overflow-x-auto p-1 md:flex-col">
