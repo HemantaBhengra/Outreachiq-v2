@@ -6,7 +6,7 @@ import { cx } from "@/utils/cx";
 /** "quiet" is for actions repeated in every table row. */
 type Variant = "primary" | "secondary" | "danger" | "quiet";
 
-const quiet = "-my-1.5 bg-transparent text-accent-600 hover:bg-accent-100 active:bg-accent-200";
+const quiet = "-my-1.5 bg-transparent text-text-primary hover:bg-neutral-100 active:bg-neutral-200";
 
 /** For links that look like buttons. */
 export const buttonClass = (variant: "primary" | "secondary" = "primary") =>

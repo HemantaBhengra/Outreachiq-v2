@@ -33,6 +33,10 @@
   --color-text-placeholder: var(--color-neutral-500);
   --color-text-error-primary: var(--color-red-700);
   --color-border-checkbox-default: var(--color-neutral-500);
+  /* Main buttons are black, like those on the landing page. */
+  --gradient-button-primary-default: linear-gradient(#000, #000);
+  --gradient-button-primary-hover: linear-gradient(#333, #333);
+  --gradient-button-primary-active: linear-gradient(#000, #000);
   --gradient-button-danger-default: linear-gradient(180deg, var(--color-red-600) 0%, var(--color-red-700) 100%);
   --gradient-button-danger-hover: linear-gradient(180deg, var(--color-red-600) 0%, var(--color-red-600) 100%);
   --gradient-button-danger-active: linear-gradient(180deg, var(--color-red-700) 0%, var(--color-red-800) 100%);
@@ -51,13 +55,6 @@
 }
 
 @layer components {
-  /* Main buttons inside are black, like those on the landing page. */
-  .black-buttons {
-    --gradient-button-primary-default: linear-gradient(#000, #000);
-    --gradient-button-primary-hover: linear-gradient(#333, #333);
-    --gradient-button-primary-active: linear-gradient(#000, #000);
-  }
-
   .link {
     @apply rounded-sm font-medium text-accent-600 underline decoration-accent-300 underline-offset-3 hover:decoration-accent-600;
   }

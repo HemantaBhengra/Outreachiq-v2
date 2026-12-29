@@ -18,7 +18,7 @@ export const AuthLayout = ({ title, children }: { title: string; children: React
       <img src="/logo.svg" alt="" className="size-8" />
       OutreachIQ
     </p>
-    <main className="black-buttons w-full max-w-md space-y-5 rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs sm:p-8">
+    <main className="w-full max-w-md space-y-5 rounded-3xl border border-border-button-default bg-background-primary-default p-6 shadow-xs sm:p-8">
       <h1 className="text-title-2-semibold text-text-primary">{title}</h1>
       {children}
     </main>
