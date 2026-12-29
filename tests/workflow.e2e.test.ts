@@ -263,6 +263,11 @@ it("runs the complete workflow", async () => {
   await expect.poll(attempts, { timeout: 15_000 }).toBe(6);
   await expect.poll(statuses).toEqual([["ACCEPTED", 1], ["FAILED", 3]]);
 
+  // After deletions a page can lie behind the last one. There is a way back.
+  await page.goto(`${WEB_URL}/failed?page=9`);
+  await page.getByRole("navigation", { name: "Pages" }).getByRole("button", { name: "Previous" }).click();
+  await cell(page, "cy+down@example.com").waitFor();
+
   // The recipient unsubscribes in their own browser, with the link from the email.
   const token = createUnsubscribeTokens(process.env.UNSUBSCRIBE_SECRET!).create({ userId, email: "bo@example.com" });
   const recipientPage = await browser.newPage();
